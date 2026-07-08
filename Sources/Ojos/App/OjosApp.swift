@@ -30,6 +30,7 @@ struct OjosApp: App {
             StatusMenuView()
                 .environmentObject(model)
         }
+        .menuBarExtraStyle(.menu)
 
         Settings {
             SettingsView()

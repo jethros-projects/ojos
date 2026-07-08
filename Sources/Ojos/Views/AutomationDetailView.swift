@@ -95,7 +95,7 @@ struct AutomationDetailView: View {
             .padding(.vertical, 24)
             .frame(maxWidth: 940, alignment: .leading)
         }
-        .navigationTitle(automation.name)
+        .navigationTitle("Ojos")
         .safeAreaInset(edge: .bottom) {
             StatusBar()
                 .environmentObject(model)
@@ -105,12 +105,11 @@ struct AutomationDetailView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(automation.name)
-                        .font(.title2.weight(.semibold))
-                        .lineLimit(1)
-                        .frame(minWidth: 280)
-                }
+                Text(automation.name)
+                    .font(.title2.weight(.semibold))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .layoutPriority(1)
 
                 Spacer()
 

@@ -5,63 +5,50 @@ struct StatusMenuView: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Ojos")
-                    .font(.headline)
+        Text(statusLine)
 
-                Spacer()
+        Divider()
 
-                Image(systemName: model.isWatching ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(model.isWatching ? .green : .orange)
-            }
+        Button("Open Ojos") {
+            openWindow(id: "main")
+            NSApp.activate(ignoringOtherApps: true)
+        }
 
-            Text(model.lastStatus)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
+        Button("Apply Now") {
+            model.applyAutomations(reason: "menu bar")
+        }
 
-            Divider()
+        Button("Refresh Displays") {
+            model.refreshDisplays()
+        }
 
-            Button("Open") {
-                openWindow(id: "main")
-                NSApp.activate(ignoringOtherApps: true)
-            }
+        Divider()
 
-            Button("Apply Now") {
-                model.applyAutomations(reason: "menu bar")
-            }
-
-            Button("Refresh Displays") {
-                model.refreshDisplays()
-            }
-
-            Divider()
-
-            Text("Connected")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-
-            ForEach(model.displays) { display in
-                HStack {
-                    Image(systemName: display.builtIn ? "laptopcomputer" : "display")
-                        .foregroundStyle(.secondary)
-                        .frame(width: 18)
-                    Text(display.displayName)
-                    Spacer()
-                    Text(display.currentMode.map(DisplayFormatting.modeTitle) ?? "No mode")
-                        .foregroundStyle(.secondary)
+        Menu("Connected Displays") {
+            if model.displays.isEmpty {
+                Text("No displays detected")
+            } else {
+                ForEach(model.displays) { display in
+                    Text(displayMenuTitle(display))
                 }
-                .lineLimit(1)
-            }
-
-            Divider()
-
-            Button("Quit") {
-                NSApp.terminate(nil)
             }
         }
-        .padding(8)
-        .frame(width: 280, alignment: .leading)
+
+        Divider()
+
+        Button("Quit Ojos") {
+            NSApp.terminate(nil)
+        }
+    }
+
+    private var statusLine: String {
+        let prefix = model.isWatching ? "Watching" : "Not Watching"
+        guard !model.lastStatus.isEmpty else { return prefix }
+        return "\(prefix): \(model.lastStatus)"
+    }
+
+    private func displayMenuTitle(_ display: DisplaySnapshot) -> String {
+        let mode = display.currentMode.map(DisplayFormatting.modeTitle) ?? "No mode"
+        return "\(display.displayName) - \(mode)"
     }
 }
