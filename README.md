@@ -122,6 +122,7 @@ Sources/Ojos/Views/     main window, sidebar, settings, menu bar extra
 Sources/Ojos/Models/    display and automation value models
 Sources/Ojos/Services/  CoreGraphics, display watcher, login item support
 Sources/Ojos/Stores/    persistence and app state
+Resources/              app icon and bundle resources
 script/                 build/run helper
 ```
 
