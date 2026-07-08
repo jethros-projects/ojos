@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 enum LoginItemServiceError: Error, LocalizedError {
     case missingBundle
@@ -49,10 +50,39 @@ final class LoginItemService {
         """
 
         try plist.data(using: .utf8)?.write(to: AppPaths.loginAgentURL, options: [.atomic])
+        reloadLaunchAgent()
     }
 
     func uninstall() throws {
         guard FileManager.default.fileExists(atPath: AppPaths.loginAgentURL.path) else { return }
+        _ = runLaunchctl(["bootout", serviceIdentifier])
         try FileManager.default.removeItem(at: AppPaths.loginAgentURL)
+    }
+
+    private var serviceIdentifier: String {
+        "gui/\(getuid())/com.jethrosprojects.ojos"
+    }
+
+    private func reloadLaunchAgent() {
+        _ = runLaunchctl(["bootout", serviceIdentifier])
+        _ = runLaunchctl(["bootstrap", "gui/\(getuid())", AppPaths.loginAgentURL.path])
+        _ = runLaunchctl(["enable", serviceIdentifier])
+    }
+
+    @discardableResult
+    private func runLaunchctl(_ arguments: [String]) -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        process.arguments = arguments
+        process.standardOutput = Pipe()
+        process.standardError = Pipe()
+
+        do {
+            try process.run()
+            process.waitUntilExit()
+            return process.terminationStatus == 0
+        } catch {
+            return false
+        }
     }
 }

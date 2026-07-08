@@ -6,8 +6,10 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("General") {
-                Toggle("Open Ojos at login", isOn: launchAtLogin)
-                    .toggleStyle(.switch)
+                LabeledContent("Open at login") {
+                    Text(model.launchAtLogin ? "Enabled automatically" : "Not installed")
+                        .foregroundStyle(model.launchAtLogin ? .green : .orange)
+                }
 
                 LabeledContent("Watcher") {
                     Text(model.isWatching ? "Running" : "Unavailable")
@@ -31,12 +33,5 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .padding()
-    }
-
-    private var launchAtLogin: Binding<Bool> {
-        Binding(
-            get: { model.launchAtLogin },
-            set: { model.setLaunchAtLogin($0) }
-        )
     }
 }

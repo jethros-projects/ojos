@@ -7,11 +7,12 @@ struct OjosApp: App {
     @StateObject private var model = AppModel()
 
     var body: some Scene {
-        WindowGroup("Ojos", id: "main") {
+        Window("Ojos", id: "main") {
             ContentView()
                 .environmentObject(model)
                 .frame(minWidth: 1040, minHeight: 680)
         }
+        .defaultLaunchBehavior(.suppressed)
         .commands {
             CommandMenu("Automations") {
                 Button("Apply Now") {
@@ -42,10 +43,11 @@ struct OjosApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.regular)
+        NSApp.setActivationPolicy(.accessory)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        false
+        sender.setActivationPolicy(.accessory)
+        return false
     }
 }

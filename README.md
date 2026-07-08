@@ -18,7 +18,7 @@ It is intentionally plain:
 - no cloud service
 - no private server
 - JSON config on disk
-- LaunchAgent option for login startup
+- automatic LaunchAgent for login startup
 - public CoreGraphics display APIs
 
 ## Quick Start
@@ -29,8 +29,9 @@ cd ojos
 ./script/build_and_run.sh
 ```
 
-The script builds with SwiftPM, stages `dist/Ojos.app`, and opens the app as a
-normal macOS bundle.
+The script builds with SwiftPM, stages `dist/Ojos.app`, and opens Ojos as a
+menu bar utility. The main window stays hidden until you choose **Open Ojos**
+from the menu bar item.
 
 ## What It Does
 
@@ -52,7 +53,7 @@ different random screen.
 
 ## Requirements
 
-- macOS 14 or newer
+- macOS 15 or newer
 - Xcode Command Line Tools
 - Swift 5.10-compatible toolchain
 
@@ -65,7 +66,7 @@ xcode-select --install
 ## Build And Run
 
 ```sh
-./script/build_and_run.sh          # build and open dist/Ojos.app
+./script/build_and_run.sh          # build and open Ojos in the menu bar
 ./script/build_and_run.sh --verify # build, open, and confirm process exists
 ./script/build_and_run.sh --logs   # open and stream app logs
 ```
@@ -99,20 +100,20 @@ not exist.
 
 ## Login Startup
 
-The Settings window can install a per-user LaunchAgent:
+Ojos installs a per-user LaunchAgent automatically when it starts:
 
 ```text
 ~/Library/LaunchAgents/com.jethrosprojects.ojos.plist
 ```
 
-That agent opens `Ojos.app` at login. There is no privileged helper.
+That agent opens `Ojos.app` at login as a menu bar utility. There is no
+privileged helper.
 
 ## Trust Boundary
 
 Ojos is local-first utility software. It can change display modes through
-CoreGraphics, write a JSON config file, and optionally install a user
-LaunchAgent. It does not upload data, run a daemon as root, or claim to manage
-enterprise fleets.
+CoreGraphics, write a JSON config file, and install a user LaunchAgent. It does
+not upload data, run a daemon as root, or claim to manage enterprise fleets.
 
 ## Project Layout
 

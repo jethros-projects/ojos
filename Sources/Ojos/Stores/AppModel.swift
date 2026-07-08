@@ -29,6 +29,7 @@ final class AppModel: ObservableObject {
         launchAtLogin = loginItemService.isInstalled()
         didLoad = true
         saveAutomations()
+        ensureLaunchAtLogin()
         startWatching()
         applyAutomations(reason: "startup")
     }
@@ -158,6 +159,19 @@ final class AppModel: ObservableObject {
         } catch {
             launchAtLogin = loginItemService.isInstalled()
             lastStatus = error.localizedDescription
+        }
+    }
+
+    func ensureLaunchAtLogin() {
+        do {
+            try loginItemService.install()
+            launchAtLogin = loginItemService.isInstalled()
+        } catch {
+            launchAtLogin = loginItemService.isInstalled()
+
+            if !launchAtLogin {
+                lastStatus = "Could not add login item: \(error.localizedDescription)"
+            }
         }
     }
 

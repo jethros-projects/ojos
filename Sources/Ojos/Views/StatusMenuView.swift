@@ -10,8 +10,11 @@ struct StatusMenuView: View {
         Divider()
 
         Button("Open Ojos") {
-            openWindow(id: "main")
-            NSApp.activate(ignoringOtherApps: true)
+            NSApp.setActivationPolicy(.regular)
+            DispatchQueue.main.async {
+                openWindow(id: "main")
+                NSApp.activate(ignoringOtherApps: true)
+            }
         }
 
         Button("Apply Now") {
