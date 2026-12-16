@@ -1,84 +1,97 @@
-# Ojos
+<h1 align="center">Ojos</h1>
+<p align="center"><strong>Your Mac. Your displays. Your resolutions.</strong></p>
+<p align="center">A macOS menu bar app that remembers and restores display resolutions for each setup.</p>
+<p align="center">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-314f40?style=flat-square"></a>
+  <a href="#build-from-source"><img alt="macOS 15 or later" src="https://img.shields.io/badge/macOS-15%2B-314f40?style=flat-square"></a>
+  <a href="Package.swift"><img alt="Swift 6 language mode" src="https://img.shields.io/badge/Swift-6-314f40?style=flat-square"></a>
+</p>
+<p align="center">
+  <a href="#build-from-source">Build from source</a> ·
+  <a href="#save-your-first-setup">First setup</a> ·
+  <a href="#upgrading-from-version-1">Upgrading</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
-Ojos remembers the resolution you want on each display, for each desk. Your
-MacBook on its own, with a monitor, and with two monitors are three different
-setups. Everything stays on your Mac.
+![Ojos showing an LG UltraFine at 2304 × 1296 and a MacBook Pro at 1496 × 967, with automatic restore on](docs/assets/ojos-setup.png)
+<p align="center"><sub>Ojos 2 on macOS 27. Two displays, one saved setup.</sub></p>
 
-## Build and open
+Want more room on your MacBook screen at your desk, but larger text on the
+go? Save one setup with the monitor connected and another without it. Ojos
+switches between them as you plug and unplug. Everything stays on your Mac.
 
-Ojos runs on macOS 15 or newer. Build with the Xcode 27 Command Line Tools
-(Swift 6.4 and the macOS 27 SDK). You don’t need the Xcode app.
+### Build from source
+
+Ojos runs on **macOS 15 or later**. Build with the **Xcode 27 Command Line
+Tools** (Swift 6.4 and the macOS 27 SDK). You don’t need the Xcode app.
 
 ```sh
 git clone https://github.com/jethros-projects/ojos.git
 cd ojos
 ./script/build_and_run.sh build
-open dist/Ojos.app
 ```
 
-Quit any older copy first. The build step packages and ad-hoc signs the app
-without opening it. It passes the actual SDK version to the linker to avoid
-[Swift Build reporting the deployment target as the SDK](https://github.com/swiftlang/swift-build/issues/1887).
-Use the bundle rather than `swift run` for the current macOS appearance and
-login item support. To rebuild and restart in one step, run
-`./script/build_and_run.sh`.
+The script builds and ad-hoc signs `dist/Ojos.app` without opening it.
+Quit any older copy and [back up version 1](#upgrading-from-version-1) if
+you’re upgrading. Open **Ojos.app** in Finder and look for the displays icon
+in the menu bar.
 
-## Use Ojos
+On first launch, Ojos asks macOS to start it at login. You can turn
+off **Launch at login** in **Settings…** or use **Open Login Items…** if
+macOS needs approval.
 
-Choose **Open Ojos…** from the displays icon in the menu bar. Closing the
-window leaves Ojos running there.
+### Save your first setup
 
-- Connect a monitor. The setup appears under **Connected now**. Pick a
-  resolution in the window or the menu bar to apply and save it, or choose
-  **Save This Setup** to remember the current resolutions.
-- Ojos restores saved resolutions at launch, on wake and when that set of
-  displays reconnects. Switch **Restore automatically** off for any setup.
-- If a resolution changes while you’re connected, choose **Restore Saved**
-  to switch back, or **Save Current** to keep the change.
-- Select another saved setup to edit its last known choices for next time.
-  If a mode is no longer offered, Ojos flags it instead of guessing.
-- Right-click a saved setup and choose **Delete Setup…**. Deleting never
-  changes the screens. **Undo Last Change** is also in the menu bar.
+1. Choose **Open Ojos…** from the menu bar. **Connected now** shows the
+   displays you’re using together. That’s one setup.
+2. Choose **Save This Setup** to keep the current resolutions. Or pick a
+   resolution in the window or menu bar to apply it and save the setup at once.
+3. Connect or disconnect a monitor and save the new combination. Close the
+   window when you’re done. Ojos stays in the menu bar.
 
-Ojos uses CoreGraphics active displays and matches external displays by vendor,
-model and serial number, not by name or port. If two active displays report
-the same identity, Ojos pauses rather than risking a change to the wrong one.
-Mirrored displays may appear as one.
+Ojos restores saved resolutions at launch, on wake and when those displays
+reconnect. You can turn off **Restore automatically** for each setup.
 
-## Upgrading and login
+### Change a setup
 
-Before upgrading, back up `~/.config/ojos/` and, if present,
-`~/Library/LaunchAgents/com.jethrosprojects.ojos.plist`. **Settings…** shows
-the **Launch at login** switch and a shortcut to `~/.config/ojos/setups.json`.
-On first launch Ojos moves its old one-shot login plist out of LaunchAgents
-to a `.plist.bak` file in `~/.config/ojos/` and requests login startup through
-`SMAppService.mainApp`. Check **System Settings → General → Login Items**
-if macOS asks for approval. Ojos doesn’t turn it back on each launch.
+- If macOS changes a resolution while you’re connected, choose **Restore Saved**
+  to switch back or **Save Current** to keep the change.
+- Select a disconnected setup to edit it using the last known choices. If a
+  display no longer offers a saved resolution, Ojos flags it instead of guessing.
+- Right-click a setup and choose **Delete Setup…** to forget it without
+  changing your screens. **Undo Last Change** is in the menu bar.
 
-When there’s no `setups.json`, Ojos reads `~/.config/ojos/automations.json`,
-falling back to `~/.config/display-automations/automations.json` only if the
-first file is absent. The originals stay untouched. On first save or import
-the new file retains the old settings so monitors that aren’t connected yet
-can migrate later.
+Ojos uses the active displays reported by CoreGraphics. It matches external
+displays by vendor, model and serial number, not by name or port. If two
+active displays report the same identity, Ojos pauses rather than changing
+the wrong one. Mirrored displays may appear as one.
 
-For each new display combination, enabled matches supply the attached,
-built-in or main display resolutions in file order (last assignment wins).
-Untargeted displays keep their current resolutions. Disabled entries don’t
-activate. Deleting a setup prevents reimport for that combination. Ojos won’t
-replace an unreadable file: correct it or restore a backup, then reopen Ojos.
+### Upgrading from version 1
 
-To roll back, turn off **Launch at login**, quit Ojos, and build the
-`v1.0.0` tag. Version 1 uses its original file and recreates its LaunchAgent.
-Changes made in Ojos 2 don’t sync back.
+Before opening Ojos 2, back up `~/.config/ojos/` and, if present,
+`~/Library/LaunchAgents/com.jethrosprojects.ojos.plist`. If Ojos recognizes
+the old login job, it moves it to a `.plist.bak` file in `~/.config/ojos/`.
 
-## Tests
+Ojos 2 saves setups in `~/.config/ojos/setups.json`. Choose **Settings… → Show
+in Finder** to find it. If Ojos can’t read a file, it won’t replace it.
+Correct it or restore a backup, then reopen Ojos.
 
-```sh
-swift test --scratch-path "$HOME/Library/Caches/com.jethrosprojects.ojos/build"
-```
+<details>
+<summary>How Ojos imports your old resolutions</summary>
 
-Tests use simulated displays and login services, synthetic version 1 data
-and temporary directories. For isolated builds, set `OJOS_SCRATCH_PATH` and
-`OJOS_DIST_DIR` before running the build script.
+If there’s no `setups.json`, Ojos reads `~/.config/ojos/automations.json`.
+Only if that file is absent does it try `~/.config/display-automations/automations.json`.
+Both originals stay untouched. The new file keeps the old settings for
+displays you haven’t connected yet.
 
-MIT. See [LICENSE](LICENSE).
+For each new combination, Ojos applies enabled matches in file order to the
+attached, built-in or main display. The last assignment wins. Other displays
+keep their current resolutions. Deleting a setup prevents reimport for that
+combination.
+
+</details>
+
+**To roll back**, turn off **Launch at login**, quit Ojos and build
+[v1.0.0](https://github.com/jethros-projects/ojos/tree/v1.0.0). Version 1
+uses its original file and recreates its LaunchAgent. Changes made in Ojos 2
+don’t sync back.

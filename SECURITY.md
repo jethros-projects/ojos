@@ -1,18 +1,15 @@
 # Security
 
-Ojos is a local macOS utility. It stores display setups in a user-owned JSON file
-and uses the system login item service.
+Ojos is a macOS menu bar app. It stores display setups locally and uses the
+system login item service.
 
 ## Reporting
 
-Please report security issues privately by opening a GitHub security advisory on
-the repository, or by contacting the maintainers through the Jethros Projects
-GitHub organization.
+Report vulnerabilities privately. If you don’t have a private contact, open
+an [issue](https://github.com/jethros-projects/ojos/issues) asking for one.
+Don’t post vulnerability details or setup files there.
 
-Do not publish proof-of-concept details for an unresolved issue in a public
-issue.
-
-## Trust Boundary
+## Trust boundary
 
 Ojos does not:
 

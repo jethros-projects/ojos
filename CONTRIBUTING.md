@@ -1,30 +1,26 @@
 # Contributing
 
-Ojos is meant to stay small, local, and boring. Contributions are welcome when
-they preserve that shape.
+Keep Ojos small, local and easy to use from the menu bar.
 
 ## Development
 
+Follow the [build instructions](README.md#build-from-source). Before a PR:
+
 ```sh
-git clone https://github.com/jethros-projects/ojos.git
-cd ojos
+swift test --enable-swift-testing --scratch-path "$HOME/Library/Caches/com.jethrosprojects.ojos/tests"
 ./script/build_and_run.sh build
 ```
 
-Run the build check before opening a pull request:
+Tests simulate displays and login. Set `OJOS_SCRATCH_PATH` and `OJOS_DIST_DIR`
+to isolate the script’s output.
 
-```sh
-swift test --scratch-path "$HOME/Library/Caches/com.jethrosprojects.ojos/build"
-./script/build_and_run.sh build
-```
-
-## Good Pull Requests
+## Good pull requests
 
 - Keep display behavior local and inspectable.
-- Prefer SwiftUI/AppKit system patterns over custom chrome.
-- Keep wording plain: "monitor", "display", "resolution", "setup".
-- Avoid adding dependencies unless the app clearly gets simpler.
-- Include the macOS version and monitor model when reporting display behavior.
+- Prefer SwiftUI and AppKit over custom controls.
+- Use plain words: “monitor”, “display”, “resolution”, “setup”.
+- Add dependencies only if they simplify the app.
+- For display issues, include your macOS version and monitor model.
 
 ## Scope
 
