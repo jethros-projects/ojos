@@ -32,10 +32,12 @@ struct OjosApp: App {
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
         .commands {
-            CommandGroup(replacing: .undoRedo) {
-                Button("Undo Last Change", action: model.undoLastChange)
-                    .keyboardShortcut("z")
-                    .disabled(!model.canUndo || model.busy || model.fileError != nil)
+            if model.renaming == nil {
+                CommandGroup(replacing: .undoRedo) {
+                    Button("Undo Last Change", action: model.undoLastChange)
+                        .keyboardShortcut("z")
+                        .disabled(!model.canUndo || model.busy || model.fileError != nil)
+                }
             }
         }
         .onChange(of: model.notice, initial: true) {

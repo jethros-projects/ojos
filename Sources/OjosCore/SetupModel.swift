@@ -38,6 +38,8 @@ package final class SetupModel {
     package private(set) var notice: Notice?
     package var selection: Setup.ID?
     package var pendingDeletion: Setup?
+    package var renaming: Setup.ID?
+    package var nameDraft = ""
 
     package var file: URL { store.url }
     package private(set) var hasFile = false
@@ -47,6 +49,7 @@ package final class SetupModel {
     package var selected: Setup? { selection.flatMap { library[$0] } ?? live }
     package var current: Setup? { live.map { library[$0.id] ?? $0 } }
     package func saved(_ id: Setup.ID) -> Setup? { library[id] }
+    package func name(of setup: Setup) -> String { library[nameFor: setup.id] ?? setup.name }
 
     package init(controller: any DisplayController, config: URL) {
         self.controller = controller
@@ -107,7 +110,10 @@ package final class SetupModel {
             undo = nil
             notice = nil
         }
-        if connected { selection = next.id }
+        if connected {
+            renaming = nil
+            selection = next.id
+        }
         live = next
         guard fileError == nil else { return }
         var updated = library
@@ -134,8 +140,8 @@ package final class SetupModel {
         }
     }
 
-    private func perform(_ operation: () throws -> Void) {
-        guard !busy, fileError == nil else { return }
+    private func perform(allowDuringRefresh: Bool = false, _ operation: () throws -> Void) {
+        guard (!busy || allowDuringRefresh), fileError == nil else { return }
         do {
             do { try store.checkUnchanged() } catch {
                 fileError = error.localizedDescription
@@ -195,7 +201,7 @@ package final class SetupModel {
             }
             undo = Undo(library: before, changes: revert)
             notice = Notice(live?.id == id ? "\(target.shortName) set to \(mode.resolution) and saved"
-                : "Saved for the next time \(setup.name) connects")
+                : "Saved for the next time \(name(of: setup)) connects")
         }
     }
 
@@ -217,17 +223,46 @@ package final class SetupModel {
             try verify(live)
             try change(changes, on: live)
             undo = Undo(library: library, changes: changes.compactMap { live[$0.id] })
-            notice = Notice(saved.unavailable == nil ? "Restored your \(saved.name) setup" : "Some saved resolutions aren’t available.")
+            notice = Notice(saved.unavailable == nil ? "Restored your \(name(of: saved)) setup" : "Some saved resolutions aren’t available.")
         }
     }
 
     private func edit(_ id: Setup.ID, value: Setup?) throws {
         var updated = library
         updated[id] = value
-        if value == nil, !updated.legacy.isEmpty { updated.excluded.insert(id) }
+        if value == nil {
+            updated[nameFor: id] = nil
+            if !updated.legacy.isEmpty { updated.excluded.insert(id) }
+        }
+        try record(updated)
+    }
+
+    private func record(_ updated: Library) throws {
         let before = library
         try persist(updated)
         undo = Undo(library: before, changes: [])
+    }
+
+    package func beginRename(_ setup: Setup) {
+        guard !busy, fileError == nil else { return }
+        selection = setup.id
+        nameDraft = name(of: setup)
+        renaming = setup.id
+    }
+
+    package func finishRename() {
+        guard let id = renaming else { return }
+        renaming = nil
+        perform(allowDuringRefresh: true) {
+            guard let setup = library[id] ?? (live?.id == id ? live : nil) else { return }
+            let label = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+            let custom = label.isEmpty || label == setup.name ? nil : label
+            guard library[nameFor: id] != custom else { return }
+            var updated = library
+            updated[nameFor: id] = custom
+            try record(updated)
+            notice = Notice("Renamed to “\(name(of: setup))”")
+        }
     }
 
     package func setAutomatic(_ enabled: Bool, for id: Setup.ID) {
@@ -242,9 +277,10 @@ package final class SetupModel {
     package func delete(_ id: Setup.ID) {
         perform {
             guard let setup = library[id] else { return }
+            let oldName = name(of: setup)
             try edit(id, value: nil)
             if selection == id { selection = live?.id }
-            notice = Notice("Deleted “\(setup.name)”")
+            notice = Notice("Deleted “\(oldName)”")
         }
     }
 

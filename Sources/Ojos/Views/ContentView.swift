@@ -2,9 +2,10 @@ import OjosCore
 import SwiftUI
 
 struct ContentView: View {
-    let model: SetupModel
+    @Bindable var model: SetupModel
     @Environment(\.colorScheme) private var scheme
     @FocusState private var focusedSetup: Setup.ID?
+    @FocusState private var editing: Bool
     private var palette: SetupPalette { SetupPalette(scheme: scheme) }
 
     var body: some View {
@@ -26,7 +27,7 @@ struct ContentView: View {
                 .background(palette.window)
         }
         .ignoresSafeArea(.container, edges: .top)
-        .alert("Delete “\(model.pendingDeletion?.name ?? "")”?", isPresented: Binding(
+        .alert("Delete “\(model.pendingDeletion.map(model.name) ?? "")”?", isPresented: Binding(
             get: { model.pendingDeletion != nil }, set: { if !$0 { model.pendingDeletion = nil } }
         ), presenting: model.pendingDeletion) { target in
             Button("Cancel", role: .cancel) {}
@@ -73,7 +74,7 @@ struct ContentView: View {
             .shadow(color: .black.opacity(0.1), radius: 11, y: 6)
         }
         .onMoveCommand { direction in
-            guard direction == .up || direction == .down else { return }
+            guard !editing, direction == .up || direction == .down else { return }
             let ids = [model.current?.id].compactMap { $0 } + model.others.map(\.id)
             guard let index = ids.firstIndex(where: { $0 == model.selection }) else { return }
             let next = index + (direction == .up ? -1 : 1)
@@ -83,7 +84,7 @@ struct ContentView: View {
             }
         }
         .onDeleteCommand {
-            if let selected = focusedSetup, !model.busy, model.fileError == nil {
+            if let selected = focusedSetup, !editing, !model.busy, model.fileError == nil {
                 model.pendingDeletion = model.saved(selected)
             }
         }
@@ -95,7 +96,31 @@ struct ContentView: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private func row(_ setup: Setup, state: SetupState) -> some View {
+    @ViewBuilder private func row(_ setup: Setup, state: SetupState) -> some View {
+        if model.renaming == setup.id {
+            TextField("Setup name", text: $model.nameDraft, prompt: Text(setup.name))
+                .textFieldStyle(.roundedBorder)
+                .padding(.horizontal, 8)
+                .frame(height: 44)
+                .focused($editing)
+                .onAppear { editing = true }
+                .onSubmit {
+                    model.finishRename()
+                    focusedSetup = setup.id
+                }
+                .onExitCommand {
+                    model.renaming = nil
+                    focusedSetup = setup.id
+                }
+                .onChange(of: editing) {
+                    if !editing && model.renaming == setup.id { model.finishRename() }
+                }
+        } else {
+            setupButton(setup, state: state)
+        }
+    }
+
+    private func setupButton(_ setup: Setup, state: SetupState) -> some View {
         let selected = setup.id == model.selection
         return Button {
             model.selection = setup.id
@@ -114,7 +139,7 @@ struct ContentView: View {
                     }
                 }.frame(width: 16)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(setup.name).lineLimit(1)
+                    Text(model.name(of: setup)).lineLimit(1)
                     Text(state.rawValue).font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -126,7 +151,14 @@ struct ContentView: View {
         .buttonStyle(.plain)
         .focused($focusedSetup, equals: setup.id)
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .onKeyPress(.return) {
+            guard selected else { return .ignored }
+            model.beginRename(setup)
+            return .handled
+        }
         .contextMenu {
+            RenameButton()
+                .disabled(model.busy || model.fileError != nil)
             if state == .new {
                 Button("Save This Setup", action: model.saveCurrent)
                     .disabled(model.busy || model.fileError != nil)
@@ -138,5 +170,6 @@ struct ContentView: View {
             Button("Delete Setup…", role: .destructive) { model.pendingDeletion = setup }
                 .disabled(state == .new || model.busy || model.fileError != nil)
         }
+        .renameAction { model.beginRename(setup) }
     }
 }
