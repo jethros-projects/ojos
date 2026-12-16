@@ -34,10 +34,6 @@ struct OjosApp: App {
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
         .commands {
-            CommandGroup(replacing: .appSettings) {
-                SettingsLink { Text("Settings") }
-                    .keyboardShortcut(",")
-            }
             if model.renaming == nil {
                 CommandGroup(replacing: .undoRedo) {
                     Button("Undo Last Change", action: model.undoLastChange)
@@ -62,6 +58,12 @@ struct OjosApp: App {
         Settings {
             SettingsView(model: model, login: login)
                 .frame(width: 470)
+        }
+        .commandsReplaced {
+            CommandGroup(replacing: .appSettings) {
+                SettingsLink { Text("Settings") }
+                    .keyboardShortcut(",")
+            }
         }
     }
 }
