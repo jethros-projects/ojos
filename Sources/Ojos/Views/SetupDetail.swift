@@ -5,7 +5,9 @@ struct SetupDetail: View {
     let model: SetupModel
     let setup: Setup
     let delete: () -> Void
+    @Environment(\.colorScheme) private var scheme
 
+    private var palette: SetupPalette { SetupPalette(scheme: scheme) }
     private var state: SetupState { model.state(of: setup) }
     private var connected: Bool { setup.id == model.live?.id }
     private var subtitle: String {
@@ -14,53 +16,91 @@ struct SetupDetail: View {
     }
 
     var body: some View {
-        Form {
-            if state == .new || state == .changed || state == .problem {
-                Section {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 12) {
-                            bannerText.frame(idealWidth: 310, maxWidth: .infinity, alignment: .leading)
-                            actions
-                        }
-                        VStack(alignment: .leading, spacing: 8) { bannerText; actions }
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(setup.name).font(.system(size: 17, weight: .semibold)).lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 6) {
+                    if connected && model.busy {
+                        ProgressView().controlSize(.mini)
+                    } else if state == .problem {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                    } else {
+                        Circle().fill(state == .match ? Color.green : state == .changed ? .orange : .secondary)
+                            .frame(width: 7, height: 7)
                     }
-                    .padding(.vertical, 4)
-                    .listRowBackground((state == .new ? Color.accentColor : .orange).opacity(0.09))
+                    Text(subtitle).font(.callout).foregroundStyle(state == .problem ? Color.orange : .secondary)
                 }
             }
-            Section {
-                DisplayMap(setup: setup, live: connected ? model.live : nil)
-                    .listRowBackground(Color.secondary.opacity(0.07))
-            }
-            Section(state == .new ? "Resolutions right now" : "Saved resolutions") {
-                ForEach(setup.displays) { display in
-                    picker(for: display)
-                }
-            }
-            Section {
-                Toggle(isOn: model.automatic(for: setup.id)) {
-                    Text("Restore automatically")
-                    Text("Whenever these displays connect")
-                }
-                .toggleStyle(.switch)
-                .disabled(state == .new)
-            } footer: {
+            .frame(maxWidth: .infinity, minHeight: 94, alignment: .leading)
+            .padding(.horizontal, 22)
+            ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(connected
-                         ? "Pick a resolution here or from the menu bar. Ojos applies it and remembers it for this setup."
-                         : "Changes here are used the next time these displays connect.")
+                    if state == .new || state == .changed || state == .problem {
+                        let tint = state == .new ? palette.accent : .orange
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 12) {
+                                bannerText.frame(idealWidth: 310, maxWidth: .infinity, alignment: .leading)
+                                actions
+                            }
+                            VStack(alignment: .leading, spacing: 8) { bannerText; actions }
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 13))
+                        .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(tint.opacity(0.32), lineWidth: 0.5))
+                    }
+                    DisplayMap(setup: setup, live: connected ? model.live : nil, palette: palette)
+                        .padding(.horizontal, 12)
+                        .frame(height: 154)
+                        .background(palette.map, in: RoundedRectangle(cornerRadius: 14))
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(state == .new ? "Resolutions right now" : "Saved resolutions")
+                            .fontWeight(.semibold).padding(.leading, 4)
+                            .accessibilityAddTraits(.isHeader)
+                        GroupBox {
+                            ForEach(setup.displays) { display in
+                                if display.id != setup.displays.first?.id {
+                                    Rectangle().fill(palette.line).frame(height: 0.5)
+                                }
+                                picker(for: display).padding(.horizontal, 12).frame(minHeight: 42)
+                            }
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        GroupBox {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Restore automatically")
+                                    Text("Whenever these displays connect").font(.callout).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Toggle("Restore automatically", isOn: model.automatic(for: setup.id))
+                                    .labelsHidden()
+                                    .toggleStyle(.switch)
+                                    .tint(palette.accent)
+                                    .disabled(state == .new)
+                            }
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 46)
+                        }
+                        Text(connected
+                             ? "Pick a resolution here or from the menu bar. Ojos applies it and remembers it for this setup."
+                             : "Changes here are used the next time these displays connect.")
+                            .font(.callout).foregroundStyle(.secondary).padding(.horizontal, 4)
+                    }
                     if state != .new {
                         Button("Delete This Setup…", action: delete)
                             .buttonStyle(.bordered)
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }
+                .padding(.horizontal, 22)
+                .padding(.top, 2)
+                .padding(.bottom, 24)
             }
         }
-        .formStyle(.grouped)
-        .contentMargins(.top, 24, for: .scrollContent)
-        .navigationTitle(setup.name)
-        .navigationSubtitle(subtitle)
+        .groupBoxStyle(ResolutionGroup(palette: palette))
         .disabled(model.busy)
     }
 
@@ -106,7 +146,25 @@ struct SetupDetail: View {
     }
 
     private func picker(for display: Display) -> some View {
-        Picker(selection: Binding(
+        HStack(spacing: 12) {
+            Image(systemName: display.builtIn ? "laptopcomputer" : "display")
+                .frame(width: 18)
+            VStack(alignment: .leading) {
+                Text(display.name).lineLimit(1)
+                if display.offered == nil {
+                    Text("Not available any more").font(.callout).foregroundStyle(.orange)
+                } else if connected, let actual = model.live?[display.id], !display.mode.matches(actual.mode) {
+                    Text("Right now \(actual.mode.title)").font(.callout).foregroundStyle(.orange)
+                }
+            }
+            .padding(.vertical, 6)
+            Spacer(minLength: 0)
+            resolutionMenu(display).frame(maxWidth: 230, alignment: .trailing)
+        }
+    }
+
+    private func resolutionMenu(_ display: Display) -> some View {
+        Picker("Resolution for \(display.name)", selection: Binding(
             get: { display.offered ?? display.mode },
             set: { model.pick($0, display: display.id, in: setup.id) }
         )) {
@@ -116,28 +174,28 @@ struct SetupDetail: View {
             ForEach(display.choices, id: \.self) { choice in
                 Text(choice.title + (display.defaultMode == choice ? " (Default)" : "")).tag(choice)
             }
-        } label: {
-            Label {
-                VStack(alignment: .leading) {
-                    Text(display.name).lineLimit(1)
-                    if display.offered == nil {
-                        Text("Not available any more").font(.callout).foregroundStyle(.orange)
-                    } else if connected, let actual = model.live?[display.id], !display.mode.matches(actual.mode) {
-                        Text("Right now \(actual.mode.title)").font(.callout).foregroundStyle(.orange)
-                    }
-                }
-            } icon: {
-                Image(systemName: display.builtIn ? "laptopcomputer" : "display")
-            }
         }
         .pickerStyle(.menu)
-        .accessibilityLabel("Resolution for \(display.name)")
+        .labelsHidden()
+    }
+}
+
+private struct ResolutionGroup: GroupBoxStyle {
+    let palette: SetupPalette
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 13)
+        VStack(spacing: 0) { configuration.content }
+            .frame(maxWidth: .infinity)
+            .background(palette.cell, in: shape)
+            .overlay(shape.strokeBorder(palette.line, lineWidth: 0.5))
     }
 }
 
 private struct DisplayMap: View {
     let setup: Setup
     let live: Setup?
+    let palette: SetupPalette
     private var screens: [Display] { (live ?? setup).displays }
     private var caption: String { live == nil ? "As saved" : "Right now" }
 
@@ -177,13 +235,14 @@ private struct DisplayMap: View {
             if live == nil {
                 shape.strokeBorder(.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [4]))
             } else {
-                shape.fill(LinearGradient(colors: [.blue.opacity(0.7), .purple.opacity(0.6)],
-                                          startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .shadow(color: changed ? .orange : .black.opacity(0.2), radius: 4, y: 2)
+                shape.fill(palette.display)
+                    .overlay(shape.stroke(changed ? .orange : palette.bezel, lineWidth: 2.5))
+                    .shadow(color: .black.opacity(0.2), radius: 7, y: 5)
             }
             Text(width < 64 ? "\(display.mode.width)" : display.mode.resolution)
                 .bold().lineLimit(1).minimumScaleFactor(0.6)
                 .foregroundStyle(live == nil ? Color.secondary : .white)
+                .shadow(color: live == nil ? .clear : .black.opacity(0.35), radius: 1, y: 1)
         }
     }
 }

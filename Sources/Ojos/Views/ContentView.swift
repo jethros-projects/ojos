@@ -2,30 +2,16 @@ import OjosCore
 import SwiftUI
 
 struct ContentView: View {
-    @Bindable var model: SetupModel
+    let model: SetupModel
+    @Environment(\.colorScheme) private var scheme
+    @FocusState private var focusedSetup: Setup.ID?
+    private var palette: SetupPalette { SetupPalette(scheme: scheme) }
 
     var body: some View {
-        NavigationSplitView {
-            List(selection: $model.selection) {
-                Section("Connected now") {
-                    if let current = model.current {
-                        row(current, state: model.state(of: current))
-                    }
-                }
-                if !model.others.isEmpty {
-                    Section("Other saved setups") {
-                        ForEach(model.others) { setup in row(setup, state: .away) }
-                    }
-                }
-            }
-            .listStyle(.sidebar)
-            .navigationSplitViewColumnWidth(min: 196, ideal: 236, max: 340)
-            .onDeleteCommand {
-                if let selected = model.selection, !model.busy, model.fileError == nil {
-                    model.pendingDeletion = model.saved(selected)
-                }
-            }
-        } detail: {
+        HStack(spacing: 0) {
+            sidebar
+                .frame(width: 236)
+                .padding(8)
             if let error = model.fileError ?? model.displayError {
                 ContentUnavailableView("Needs attention", systemImage: "exclamationmark.triangle",
                                        description: Text(error))
@@ -34,6 +20,12 @@ struct ContentView: View {
                     .id(setup.id)
             }
         }
+        .background {
+            RadialGradient(colors: [palette.accent.opacity(0.055), .clear],
+                           center: .topLeading, startRadius: 0, endRadius: 440)
+                .background(palette.window)
+        }
+        .ignoresSafeArea(.container, edges: .top)
         .alert("Delete “\(model.pendingDeletion?.name ?? "")”?", isPresented: Binding(
             get: { model.pendingDeletion != nil }, set: { if !$0 { model.pendingDeletion = nil } }
         ), presenting: model.pendingDeletion) { target in
@@ -49,24 +41,91 @@ struct ContentView: View {
         }
     }
 
-    private func row(_ setup: Setup, state: SetupState) -> some View {
-        Label {
+    private var sidebar: some View {
+        ScrollView {
             VStack(alignment: .leading, spacing: 2) {
-                Text(setup.name).lineLimit(1)
-                Text(state.rawValue).font(.caption).foregroundStyle(.secondary)
+                if let current = model.current {
+                    heading("Connected now")
+                    row(current, state: model.state(of: current))
+                }
+                if !model.others.isEmpty {
+                    heading("Other saved setups").padding(.top, 12)
+                    ForEach(model.others) { setup in row(setup, state: .away) }
+                }
             }
-        } icon: {
-            switch state {
-            case .match: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-            case .new: Image(systemName: "plus.circle.dashed")
-            case .problem: Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
-            case .changed: Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.orange)
-            case .away:
-                Image(systemName: setup.id == ["builtin"] ? "laptopcomputer" : "display")
-                    .foregroundStyle(.secondary)
+            .padding(.horizontal, 8)
+            .padding(.bottom, 10)
+        }
+        .padding(.top, 43)
+        .background {
+            let shape = RoundedRectangle(cornerRadius: 16)
+            Group {
+                if #available(macOS 26, *) {
+                    Color.clear.glassEffect(.regular, in: shape)
+                } else {
+                    shape.fill(.regularMaterial)
+                }
+            }
+            .overlay(shape.fill(scheme == .dark ? Color.black.opacity(0.15) : .clear))
+            .overlay(shape.fill(LinearGradient(colors: [palette.accent.opacity(0.09), .clear],
+                                               startPoint: .top, endPoint: .center)))
+            .overlay(shape.strokeBorder(.white.opacity(scheme == .dark ? 0.16 : 0.85), lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.1), radius: 11, y: 6)
+        }
+        .onMoveCommand { direction in
+            guard direction == .up || direction == .down else { return }
+            let ids = [model.current?.id].compactMap { $0 } + model.others.map(\.id)
+            guard let index = ids.firstIndex(where: { $0 == model.selection }) else { return }
+            let next = index + (direction == .up ? -1 : 1)
+            if ids.indices.contains(next) {
+                model.selection = ids[next]
+                focusedSetup = ids[next]
             }
         }
-        .tag(setup.id)
+        .onDeleteCommand {
+            if let selected = focusedSetup, !model.busy, model.fileError == nil {
+                model.pendingDeletion = model.saved(selected)
+            }
+        }
+    }
+
+    private func heading(_ text: String) -> some View {
+        Text(text).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            .padding(.horizontal, 8).padding(.bottom, 4)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func row(_ setup: Setup, state: SetupState) -> some View {
+        let selected = setup.id == model.selection
+        return Button {
+            model.selection = setup.id
+            focusedSetup = setup.id
+        } label: {
+            HStack(spacing: 9) {
+                Group {
+                    switch state {
+                    case .match: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    case .new: Image(systemName: "plus.circle.dashed").foregroundStyle(palette.accent)
+                    case .problem: Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                    case .changed: Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.orange)
+                    case .away:
+                        Image(systemName: setup.id == ["builtin"] ? "laptopcomputer" : "display")
+                            .foregroundStyle(.secondary)
+                    }
+                }.frame(width: 16)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(setup.name).lineLimit(1)
+                    Text(state.rawValue).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .background(selected ? palette.selection : .clear, in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focused($focusedSetup, equals: setup.id)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .contextMenu {
             if state == .new {
                 Button("Save This Setup", action: model.saveCurrent)
