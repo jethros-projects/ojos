@@ -8,21 +8,21 @@ they preserve that shape.
 ```sh
 git clone https://github.com/jethros-projects/ojos.git
 cd ojos
-./script/build_and_run.sh
+./script/build_and_run.sh build
 ```
 
 Run the build check before opening a pull request:
 
 ```sh
-swift build
-./script/build_and_run.sh --verify
+swift test --scratch-path "$HOME/Library/Caches/com.jethrosprojects.ojos/build"
+./script/build_and_run.sh build
 ```
 
 ## Good Pull Requests
 
 - Keep display behavior local and inspectable.
 - Prefer SwiftUI/AppKit system patterns over custom chrome.
-- Keep wording plain: "monitor", "display", "resolution", "rule".
+- Keep wording plain: "monitor", "display", "resolution", "setup".
 - Avoid adding dependencies unless the app clearly gets simpler.
 - Include the macOS version and monitor model when reporting display behavior.
 

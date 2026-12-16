@@ -3,8 +3,7 @@
 
 ## Validation
 
-- [ ] `swift build`
-- [ ] `./script/build_and_run.sh --verify`
+- [ ] `swift test`
+- [ ] `./script/build_and_run.sh build`
 
 ## Notes
-

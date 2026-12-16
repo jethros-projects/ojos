@@ -1,0 +1,82 @@
+[
+  {
+    "assignments" : [
+      {
+        "id" : "F75FDFF1-852F-4DE9-B825-F4444D3DC8A7",
+        "mode" : {
+          "height" : 1620,
+          "pixelHeight" : 3240,
+          "pixelWidth" : 5760,
+          "refreshRate" : 60,
+          "requireHiDPI" : true,
+          "width" : 2880
+        },
+        "target" : "triggerDisplay"
+      },
+      {
+        "id" : "95C2B510-F9FB-4DFE-9A2C-4A272FC95A8D",
+        "mode" : {
+          "height" : 982,
+          "pixelHeight" : 1964,
+          "pixelWidth" : 3024,
+          "refreshRate" : 60,
+          "requireHiDPI" : true,
+          "width" : 1512
+        },
+        "target" : "builtInDisplay"
+      },
+      {
+        "id" : "1A35FD15-1B36-4FD7-AA14-DC73C58405B4",
+        "mode" : {
+          "height" : 1169,
+          "pixelHeight" : 2338,
+          "pixelWidth" : 3600,
+          "refreshRate" : 60,
+          "requireHiDPI" : true,
+          "width" : 1800
+        },
+        "target" : "mainDisplay"
+      }
+    ],
+    "createdAt" : "2026-07-08T08:40:00Z",
+    "id" : "090F4E59-526B-4926-B7B8-7CBAEC405203",
+    "isEnabled" : true,
+    "name" : "Desk",
+    "trigger" : {
+      "builtIn" : false,
+      "displayName" : "LG UltraFine",
+      "model" : 23709,
+      "serial" : 7,
+      "vendor" : 7789
+    },
+    "updatedAt" : "2026-07-08T08:40:00Z"
+  },
+  {
+    "assignments" : [
+      {
+        "id" : "DF2E1279-FA1B-4077-9832-76C0A6C96BDE",
+        "mode" : {
+          "height" : 1080,
+          "pixelHeight" : 2160,
+          "pixelWidth" : 3840,
+          "refreshRate" : 60,
+          "requireHiDPI" : true,
+          "width" : 1920
+        },
+        "target" : "triggerDisplay"
+      }
+    ],
+    "createdAt" : "2026-07-08T08:40:00Z",
+    "id" : "47F28496-809C-47B2-9F45-61795974CE20",
+    "isEnabled" : false,
+    "name" : "Off",
+    "trigger" : {
+      "builtIn" : false,
+      "displayName" : "LG UltraFine",
+      "model" : 23709,
+      "serial" : 7,
+      "vendor" : 7789
+    },
+    "updatedAt" : "2026-07-08T08:40:00Z"
+  }
+]
