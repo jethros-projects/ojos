@@ -17,8 +17,18 @@ struct OjosApp: App {
         Window("Ojos", id: "main") {
             ContentView(model: model)
                 .frame(minWidth: 720, minHeight: 480)
+                .toolbar {
+                    if #available(macOS 26, *) {
+                        ToolbarSpacer()
+                    } else {
+                        ToolbarItem(placement: .principal) { Spacer() }
+                    }
+                }
+                .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         }
         .defaultSize(width: 900, height: 572)
+        .windowToolbarStyle(.unified(showsTitle: false))
+        .windowBackgroundDragBehavior(.enabled)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
         .commands {
@@ -37,6 +47,7 @@ struct OjosApp: App {
         } label: {
             let problem = model.fileError != nil || model.displayError != nil || model.current?.unavailable != nil
             Label("Ojos", systemImage: problem ? "exclamationmark.triangle" : "display.2")
+                .accessibilityLabel("Ojos")
         }
         .menuBarExtraStyle(.menu)
 
