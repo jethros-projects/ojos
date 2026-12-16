@@ -61,6 +61,7 @@ struct ContentView: View {
         .onKeyPress(.return) {
             guard focus == .list, let selected = model.selected else { return .ignored }
             model.beginRename(selected)
+            if model.renaming != nil { focus = nil }
             return .handled
         }
         .onMoveCommand { direction in
@@ -121,7 +122,10 @@ struct ContentView: View {
                 .padding(.horizontal, 8)
                 .frame(height: 44)
                 .focused($focus, equals: .editor)
-                .onAppear { focus = .editor }
+                .task {
+                    await Task.yield()
+                    if model.renaming == setup.id { focus = .editor }
+                }
                 .onSubmit {
                     model.finishRename()
                     focus = .list
