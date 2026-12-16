@@ -80,7 +80,7 @@ struct Library: Codable, Equatable {
     func imported(for live: Setup) -> Setup? {
         guard !excluded.contains(live.id) else { return nil }
         var result = live
-        var matched = false
+        var assigned = Set<Int>()
         for rule in legacy where rule.isEnabled {
             guard let trigger = live.displays.firstIndex(where: rule.trigger.matches) else { continue }
             for assignment in rule.assignments {
@@ -91,11 +91,15 @@ struct Library: Codable, Equatable {
                 }
                 guard let index else { continue }
                 let mode = assignment.mode
-                result.displays[index].mode = live.displays[index].choices.first(where: mode.matches) ?? mode
-                matched = true
+                let firstAssignment = assigned.insert(index).inserted
+                if let available = live.displays[index].choices.first(where: mode.matches) {
+                    result.displays[index].mode = available
+                } else if firstAssignment {
+                    result.displays[index].mode = mode
+                }
             }
         }
-        return matched ? result : nil
+        return assigned.isEmpty ? nil : result
     }
 }
 

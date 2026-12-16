@@ -105,6 +105,50 @@ struct SetupTests {
         #expect(screens.changes.count == 2)
     }
 
+    @Test func transientReadFailureIsNotAReconnect() throws {
+        screens.displays = [laptop]
+        let model = start()
+        model.saveCurrent()
+        screens.displays = [lg, laptop]
+        model.refresh()
+        model.saveCurrent()
+        screens.displays[0].mode = large
+        model.refresh()
+        let away = try #require(model.others.first)
+        model.beginRename(away)
+        model.nameDraft = "Travel"
+        let connected = screens.displays
+        screens.displays = []
+        model.refresh()
+        #expect(model.displayError != nil)
+        screens.displays = connected
+        model.refresh()
+        #expect(model.displayError == nil)
+        #expect(screens.changes.isEmpty)
+        #expect(screens.displays[0].mode == large)
+        #expect(model.selection == away.id)
+        #expect(model.renaming == away.id)
+        model.finishRename()
+        #expect(model.name(of: away) == "Travel")
+        model.refresh(wake: true)
+        #expect(screens.displays[0].mode == normal)
+    }
+
+    @Test func aDifferentSetupAfterAReadFailureStillRestores() {
+        let model = start()
+        model.saveCurrent()
+        screens.displays = [laptop]
+        model.refresh()
+        screens.displays = []
+        model.refresh()
+        screens.displays = [lg, laptop]
+        screens.displays[0].mode = large
+        model.refresh()
+        #expect(model.selection == desk)
+        #expect(screens.displays[0].mode == normal)
+        #expect(screens.changes.count == 1)
+    }
+
     @Test func editAwayThenReconnectWithoutDependingOnEnumerationOrder() throws {
         let model = start()
         model.saveCurrent()
@@ -317,6 +361,18 @@ struct SetupTests {
         #expect(screens.displays.map(\.mode) == [normal, wide])
         model.saveCurrent()
         #expect(model.current?.unavailable == nil)
+    }
+
+    @Test func migrationKeepsAnEarlierAvailableAssignment() throws {
+        try sandbox.write(fixture(), at: "ojos/automations.json")
+        let main = Display(name: lg.name, builtIn: false, main: true, vendor: lg.vendor, model: lg.model,
+                           serial: lg.serial, mode: normal, choices: [large, normal])
+        screens.displays = [main]
+        let model = start()
+        let setup = try #require(model.current)
+        #expect(screens.displays[0].mode == large)
+        #expect(setup.displays[0].mode == large)
+        #expect(model.state(of: setup) == .match)
     }
 
     @Test func primaryFileWinsAndBuiltInIsIndependentOfMain() throws {
