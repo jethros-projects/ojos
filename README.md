@@ -1,5 +1,5 @@
 <h1 align="center">Ojos</h1>
-<p align="center"><strong>macOS forgets your resolutions. Ojos doesn't.</strong></p>
+<p align="center"><strong>Every desk, exactly how you left it.</strong></p>
 <p align="center">A tiny Mac menu bar app that puts every screen back how you like it when you plug in.</p>
 <p align="center">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-314f40?style=flat-square"></a>
