@@ -18,7 +18,7 @@ struct SetupDetail: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(setup.name).font(.system(size: 17, weight: .semibold)).lineLimit(1)
+                Text(model.name(of: setup)).font(.system(size: 17, weight: .semibold)).lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: 6) {
                     if connected && model.busy {
@@ -101,6 +101,7 @@ struct SetupDetail: View {
             }
         }
         .groupBoxStyle(ResolutionGroup(palette: palette))
+        .navigationTitle(model.name(of: setup))
         .disabled(model.busy)
     }
 

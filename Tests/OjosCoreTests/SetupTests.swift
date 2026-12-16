@@ -146,6 +146,98 @@ struct SetupTests {
         #expect(screens.changes.isEmpty)
     }
 
+    @Test func renameSurvivesSavingPickingReconnectionAndRestart() throws {
+        let model = start()
+        model.saveCurrent()
+        let original = try #require(model.current)
+        model.beginRename(original)
+        #expect(model.nameDraft == original.name)
+        model.nameDraft = "  Editing desk 🌿  "
+        model.finishRename()
+        #expect(model.name(of: original) == "Editing desk 🌿")
+        #expect(screens.changes.isEmpty)
+        model.undoLastChange()
+        #expect(model.name(of: original) == original.name)
+        model.beginRename(original)
+        model.nameDraft = "Studio"
+        model.finishRename()
+        model.pick(large, display: lg.id, in: desk)
+        model.saveCurrent()
+        screens.displays = [laptop]
+        model.refresh()
+        let away = try #require(model.others.first)
+        #expect(model.name(of: away) == "Studio")
+        model.beginRename(away)
+        model.nameDraft = "Desk"
+        model.finishRename()
+        screens.displays = [laptop, lg]
+        let restarted = start()
+        let connected = try #require(restarted.current)
+        #expect(restarted.name(of: connected) == "Desk")
+        #expect(screens.displays.map(\.mode) == [panel, large])
+        restarted.beginRename(connected)
+        restarted.nameDraft = "  "
+        restarted.finishRename()
+        #expect(restarted.name(of: connected) == connected.name)
+        restarted.undoLastChange()
+        #expect(restarted.name(of: connected) == "Desk")
+        restarted.delete(desk)
+        #expect(restarted.name(of: connected) == connected.name)
+        restarted.undoLastChange()
+        #expect(restarted.name(of: connected) == "Desk")
+    }
+
+    @Test func screenNotificationDuringEditingDoesNotLoseTheName() throws {
+        let model = start()
+        model.saveCurrent()
+        let setup = try #require(model.current)
+        model.beginRename(setup)
+        model.nameDraft = "Home"
+        screens.event?(false)
+        model.finishRename()
+        #expect(start().name(of: setup) == "Home")
+        #expect(screens.changes.isEmpty)
+    }
+
+    @Test func namingANewSetupDoesNotSaveOrActivateResolutions() throws {
+        let model = start()
+        let setup = try #require(model.current)
+        model.beginRename(setup)
+        model.nameDraft = "Home"
+        model.finishRename()
+        let next = start()
+        #expect(next.name(of: setup) == "Home")
+        #expect(next.state(of: setup) == .new)
+        #expect(next.saved(desk) == nil)
+        #expect(screens.changes.isEmpty)
+        next.saveCurrent()
+        #expect(next.name(of: setup) == "Home")
+        next.beginRename(setup)
+        next.nameDraft = "Discard"
+        next.renaming = nil
+        next.finishRename()
+        #expect(next.name(of: setup) == "Home")
+    }
+
+    @Test func renameIsAnOptionalAdditionToTheOriginalSetupFile() throws {
+        let data = try fixture()
+        let old = try sandbox.write(data, at: "ojos/automations.json")
+        let model = start()
+        let setup = try #require(model.current)
+        let initial = try Data(contentsOf: model.file)
+        model.beginRename(setup)
+        model.nameDraft = "Office"
+        model.finishRename()
+        let after = try Data(contentsOf: model.file)
+        var json = try #require(JSONSerialization.jsonObject(with: after) as? [String: Any])
+        #expect(json.removeValue(forKey: "names") != nil)
+        let before = try #require(JSONSerialization.jsonObject(with: initial) as? NSDictionary)
+        #expect(before.isEqual(to: json))
+        #expect(try Data(contentsOf: old) == data)
+        model.undoLastChange()
+        #expect(try Data(contentsOf: model.file) == initial)
+    }
+
     @Test func rejectUnavailableAndFailedChanges() throws {
         let model = start()
         model.pick(wide, display: lg.id, in: desk)

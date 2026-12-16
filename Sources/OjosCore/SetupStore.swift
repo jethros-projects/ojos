@@ -45,6 +45,16 @@ struct Library: Codable, Equatable {
     var setups: [Setup] = []
     var legacy: [LegacyRule] = []
     var excluded: Set<Setup.ID> = []
+    var names: [String: String]?
+
+    subscript(nameFor id: Setup.ID) -> String? {
+        get { names?[id.sorted().joined(separator: "+")] }
+        set {
+            var labels = names ?? [:]
+            labels[id.sorted().joined(separator: "+")] = newValue
+            names = labels.isEmpty ? nil : labels
+        }
+    }
 
     subscript(id: Setup.ID) -> Setup? {
         get { setups.first { $0.id == id } }

@@ -11,7 +11,7 @@ struct StatusMenu: View {
             Text(error)
         } else if let live = model.live, let setup = model.current {
             let state = model.state(of: setup)
-            Text(model.busy ? "Checking displays…" : "\(setup.name) · \(state.rawValue)")
+            Text(model.busy ? "Checking displays…" : "\(model.name(of: setup)) · \(state.rawValue)")
             Divider()
             Section("Resolution") {
                 ForEach(live.displays) { display in
