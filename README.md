@@ -58,6 +58,8 @@ reconnect. You can turn off **Restore automatically** for each setup.
   to switch back or **Save Current** to keep the change.
 - Select a disconnected setup to edit it using the last known choices. If a
   display no longer offers a saved resolution, Ojos flags it instead of guessing.
+- To rename a setup, right-click it and choose **Rename**, or select it and
+  press Return; clear the name to go back to the automatic label.
 - Right-click a setup and choose **Delete Setup…** to forget it without
   changing your screens. **Undo Last Change** is in the menu bar.
 
