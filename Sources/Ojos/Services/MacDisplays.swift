@@ -6,6 +6,15 @@ import OjosCore
 @MainActor
 final class MacDisplays: DisplayController {
     private var observers: [NSObjectProtocol] = []
+    private let macName: String? = {
+        let product = IORegistryEntryFromPath(kIOMainPortDefault, "IODeviceTree:/product")
+        guard product != 0 else { return nil }
+        defer { IOObjectRelease(product) }
+        guard let data = IORegistryEntryCreateCFProperty(product, "product-name" as CFString, kCFAllocatorDefault, 0)?
+            .takeRetainedValue() as? Data else { return nil }
+        let name = String(decoding: data.prefix { $0 != 0 }, as: UTF8.self).components(separatedBy: " (")[0]
+        return name.isEmpty ? nil : name
+    }()
 
     func watch(_ changed: @escaping @MainActor (Bool) -> Void) {
         observers.append(NotificationCenter.default.addObserver(
@@ -35,7 +44,7 @@ final class MacDisplays: DisplayController {
             let standard = modes.first { $0.ioFlags & UInt32(kDisplayModeDefaultFlag) != 0 }
             return Display(name: screen?.localizedName ?? fallback, builtIn: builtIn, main: CGDisplayIsMain(id) != 0,
                            vendor: vendor, model: model, serial: CGDisplaySerialNumber(id), mode: Mode(current),
-                           choices: choices, defaultMode: standard.map(Mode.init))
+                           choices: choices, defaultMode: standard.map(Mode.init), macName: builtIn ? macName : nil)
         }.sorted { lhs, rhs in
             if lhs.builtIn != rhs.builtIn { return !lhs.builtIn }
             return lhs.id < rhs.id

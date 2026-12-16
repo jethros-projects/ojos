@@ -73,4 +73,29 @@ struct LoginTests {
         #expect(login.status == .enabled)
         #expect(login.errorMessage == nil)
     }
+
+    @Test func missingRecordAllowsFirstRegistrationAndManualRecovery() throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        service.status = .missingRecord
+        let login = LoginItem(service: service, home: sandbox.root, defaults: defaults)
+        #expect(login.status == .enabled)
+        #expect(service.attempts == 1)
+
+        service.status = .missingRecord
+        let restart = LoginItem(service: service, home: sandbox.root, defaults: defaults)
+        #expect(service.attempts == 1)
+        restart.configure(enabled: true)
+        #expect(restart.status == .enabled)
+        #expect(service.attempts == 2)
+    }
+
+    @Test func approvalIsNeverOverridden() throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        service.status = .approval
+        let login = LoginItem(service: service, home: sandbox.root, defaults: defaults)
+        #expect(login.status == .approval)
+        #expect(service.attempts == 0)
+    }
 }

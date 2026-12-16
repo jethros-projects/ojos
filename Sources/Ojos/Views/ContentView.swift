@@ -16,6 +16,8 @@ struct ContentView: View {
                     if model.others.isEmpty {
                         Text("None yet. Plug in a monitor and save it.")
                             .font(.callout).foregroundStyle(.secondary)
+                            .lineLimit(nil)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     ForEach(model.others) { setup in row(setup, state: .away) }
                 }
