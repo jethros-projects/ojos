@@ -1,6 +1,6 @@
 <h1 align="center">Ojos</h1>
-<p align="center"><strong>Your Mac. Your displays. Your resolutions.</strong></p>
-<p align="center">A macOS menu bar app that remembers and restores display resolutions for each setup.</p>
+<p align="center"><strong>macOS forgets your resolutions. Ojos doesn't.</strong></p>
+<p align="center">A tiny Mac menu bar app that remembers how you like every screen, at every desk, and puts it back the moment you plug in.</p>
 <p align="center">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-314f40?style=flat-square"></a>
   <a href="#build-from-source"><img alt="macOS 15 or later" src="https://img.shields.io/badge/macOS-15%2B-314f40?style=flat-square"></a>
@@ -14,11 +14,11 @@
 </p>
 
 ![Ojos showing an LG UltraFine at 2304 × 1296 and a MacBook Pro at 1496 × 967, with automatic restore on](docs/assets/ojos-setup.png)
-<p align="center"><sub>Ojos 2 on macOS 27. Two displays, one saved setup.</sub></p>
+<p align="center"><sub>Back at the desk. Both screens match their saved resolutions. Ojos 2 on macOS 27.</sub></p>
 
-Want more room on your MacBook screen at your desk, but larger text on the
-go? Save one setup with the monitor connected and another without it. Ojos
-switches between them as you plug and unplug. Everything stays on your Mac.
+Unplug your MacBook and the text is tiny. Make it bigger, plug back in, and
+now your editor barely fits. Save one setup with the monitor and one without.
+Ojos makes the switch for you. Everything stays on your Mac.
 
 ### Build from source
 
