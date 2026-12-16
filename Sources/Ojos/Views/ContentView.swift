@@ -12,14 +12,10 @@ struct ContentView: View {
                         row(current, state: model.state(of: current))
                     }
                 }
-                Section("Other saved setups") {
-                    if model.others.isEmpty {
-                        Text("None yet. Plug in a monitor and save it.")
-                            .font(.callout).foregroundStyle(.secondary)
-                            .lineLimit(nil)
-                            .fixedSize(horizontal: false, vertical: true)
+                if !model.others.isEmpty {
+                    Section("Other saved setups") {
+                        ForEach(model.others) { setup in row(setup, state: .away) }
                     }
-                    ForEach(model.others) { setup in row(setup, state: .away) }
                 }
             }
             .listStyle(.sidebar)
