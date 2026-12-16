@@ -1,7 +1,7 @@
 # Security
 
-Ojos is a macOS menu bar app. It stores display setups locally and uses the
-system login item service.
+Ojos is a macOS menu bar app. It stores display setups locally and can
+open at login using a per-user LaunchAgent.
 
 ## Reporting
 
@@ -29,8 +29,14 @@ Ojos does:
   or `~/.config/display-automations`
 - move the old `~/Library/LaunchAgents/com.jethrosprojects.ojos.plist` into
   `~/.config/ojos` as a backup when it matches Ojos’s old login job
-- register the main app at first launch using `SMAppService` and let you
-  disable it in Settings
+- create `~/Library/LaunchAgents/com.jethrosprojects.ojos.login.plist`
+  on first launch. This runs `/usr/bin/open -g` with the absolute path
+  to the app once per graphical login, without a shell or elevated privileges
+- update that path if you move the app and open it again, and remove the
+  recognized agent when you turn off **Launch at login** in Settings.
+  Unrecognized or unreadable jobs are left alone
+- attempt to unregister the earlier Ojos 2 `SMAppService` login item on
+  upgrade. A previous build's signing identity may prevent its removal
 
 The local build is ad-hoc signed, not notarized. Build from source you trust.
 Don’t share setup files publicly: they can identify your monitors.

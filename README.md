@@ -43,9 +43,18 @@ the new **Ojos.app**. Both copies have the same name. If the Dock still
 shows the old white frame, remove the old shortcut and drag the new app
 to the Dock from Finder.
 
-On first launch, Ojos asks macOS to start it at login. You can turn
-off **Launch at login** in **Settings** or use **Open Login Items** if
-macOS needs approval.
+On first launch, Ojos sets up a per-user LaunchAgent to open the app in
+the background at your next login. **Settings → Launch at login** adds
+or removes `~/Library/LaunchAgents/com.jethrosprojects.ojos.login.plist`.
+The switch reflects that file. Rebuilding in place keeps it working. If
+you move the app, open it once from its new location to update the path.
+Turning it off sticks across updates.
+
+If macOS blocks background activity, use **Open Login Items** to review
+it. You don't need to add Ojos to **Open at Login**. If you added it
+manually, remove that entry to avoid opening it twice. When upgrading
+from an earlier Ojos 2 build, check the switch if macOS could no longer
+read your previous login setting.
 
 ### Save your first setup
 

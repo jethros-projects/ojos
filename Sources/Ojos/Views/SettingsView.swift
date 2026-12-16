@@ -10,16 +10,15 @@ struct SettingsView: View {
             Section {
                 Toggle(isOn: Binding(get: { login.status == .enabled }, set: { login.configure(enabled: $0) })) {
                     Text("Launch at login")
-                    Text("Also listed in System Settings, under General › Login Items.")
+                    Text("Opens Ojos in the background when you sign in.")
                 }
                 .toggleStyle(.switch)
                 .disabled(login.status == .approval || login.status == .unavailable)
-                if login.status == .approval || login.status == .unavailable || login.errorMessage != nil {
-                    Text(login.errorMessage ?? (login.status == .approval
-                        ? "Allow Ojos to launch in System Settings." : "Launch at login is unavailable. Open the Ojos app bundle."))
+                if login.status == .unavailable || login.errorMessage != nil {
+                    Text(login.errorMessage ?? "Launch at login is unavailable. Open the Ojos app bundle.")
                         .foregroundStyle(.orange)
-                    Button("Open Login Items", action: login.openSettings)
                 }
+                Button("Open Login Items", action: login.openSettings)
                 LabeledContent("Display watcher") {
                     Text(model.displayError == nil ? "Running" : "Waiting for displays")
                         .foregroundStyle(model.displayError == nil ? Color.green : .secondary)

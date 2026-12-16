@@ -9,7 +9,7 @@ package enum LoginStatus {
 
 @MainActor
 package protocol LoginService {
-    var status: LoginStatus { get }
+    var status: LoginStatus { get throws }
     func register() throws
     func unregister() throws
     func openSettings()
@@ -20,27 +20,45 @@ package final class LoginItem {
     private let service: any LoginService
     private let defaults: UserDefaults
     private let home: URL
-    private let key = "configuredLoginItem"
-    package private(set) var status: LoginStatus
+    private let key = "configuredLoginAgent"
+    package private(set) var status: LoginStatus = .off
     package private(set) var errorMessage: String?
 
-    package init(service: any LoginService, home: URL, defaults: UserDefaults) {
+    package init(service: any LoginService, home: URL, defaults: UserDefaults,
+                 previousStatus: () -> LoginStatus = { .off }, unregisterPrevious: () throws -> Void = {}) {
         self.service = service
         self.defaults = defaults
         self.home = home
-        status = service.status
-        configure(enabled: !defaults.bool(forKey: key) && status.canRegister ? true : nil)
+        let first = !defaults.bool(forKey: key)
+        let migrating = first && defaults.bool(forKey: "configuredLoginItem")
+        let previous = migrating ? previousStatus() : nil
+        let enable = first && (!migrating || previous == .enabled)
+        configure(enabled: enable ? true : nil)
+        if errorMessage == nil, status != .unavailable,
+           (status == .enabled && previous == .enabled) || previous == .missingRecord {
+            try? unregisterPrevious()
+        }
     }
 
-    package func refresh() { status = service.status }
+    package func refresh() {
+        do { status = try service.status }
+        catch {
+            status = .unavailable
+            errorMessage = error.localizedDescription
+        }
+    }
     package func openSettings() { service.openSettings() }
 
     package func configure(enabled: Bool?) {
         do {
-            try retireAgent()
-            if enabled == true, service.status.canRegister { try service.register() }
-            if enabled == false, service.status == .enabled { try service.unregister() }
-            if service.status != .unavailable { defaults.set(true, forKey: key) }
+            let current = try service.status
+            if enabled == false {
+                if current == .enabled { try service.unregister() }
+            } else {
+                try retireAgent()
+                if current == .enabled || (enabled == true && current.canRegister) { try service.register() }
+            }
+            if current != .unavailable { defaults.set(true, forKey: key) }
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
@@ -51,13 +69,10 @@ package final class LoginItem {
     private func retireAgent() throws {
         let label = "com.jethrosprojects.ojos"
         let file = home.appending(path: "Library/LaunchAgents/\(label).plist")
-        let data: Data
-        do { data = try Data(contentsOf: file) } catch CocoaError.fileReadNoSuchFile { return }
-        let plist = try PropertyListSerialization.propertyList(from: data, format: nil)
-        guard let contents = plist as? [String: Any], contents.count == 3, contents["Label"] as? String == label,
+        guard let contents = try readAgent(file) else { return }
+        guard contents.count == 3, contents["Label"] as? String == label,
               let arguments = contents["ProgramArguments"] as? [String], arguments.count == 2,
-              arguments[0] == "/usr/bin/open", arguments[1].hasSuffix("/Ojos.app"),
-              contents["RunAtLoad"] as? Bool == true else {
+              arguments[0] == "/usr/bin/open", arguments[1].hasPrefix("/"), arguments[1].hasSuffix("/Ojos.app") else {
             throw OjosError("Check the existing login item at \(file.path). Ojos left it in place.")
         }
         let directory = home.appending(path: ".config/ojos")
