@@ -10,7 +10,7 @@ struct OjosApp: App {
     init() {
         let home = FileManager.default.homeDirectoryForCurrentUser
         model = SetupModel(controller: MacDisplays(), config: home.appending(path: ".config"))
-        login = LoginItem(service: SystemLogin(), home: home, defaults: .standard)
+        login = .system(home: home)
     }
 
     var body: some Scene {

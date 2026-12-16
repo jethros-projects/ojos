@@ -2,21 +2,19 @@ import Foundation
 import OjosCore
 import ServiceManagement
 
-struct SystemLogin: LoginService {
-    private let item = SMAppService.mainApp
-
-    var status: LoginStatus {
-        guard Bundle.main.bundleURL.pathExtension == "app" else { return .unavailable }
-        return switch item.status {
-        case .notRegistered: .off
-        case .enabled: .enabled
-        case .requiresApproval: .approval
-        case .notFound: .missingRecord
-        @unknown default: .unavailable
+extension LoginItem {
+    static func system(home: URL) -> LoginItem {
+        let service = LoginAgent(home: home, app: Bundle.main.bundleURL) {
+            SMAppService.openSystemSettingsLoginItems()
         }
+        return LoginItem(service: service, home: home, defaults: .standard, previousStatus: {
+            switch SMAppService.mainApp.status {
+            case .notRegistered: .off
+            case .enabled: .enabled
+            case .requiresApproval: .approval
+            case .notFound: .missingRecord
+            @unknown default: .unavailable
+            }
+        }, unregisterPrevious: { try SMAppService.mainApp.unregister() })
     }
-
-    func register() throws { try item.register() }
-    func unregister() throws { try item.unregister() }
-    func openSettings() { SMAppService.openSystemSettingsLoginItems() }
 }
