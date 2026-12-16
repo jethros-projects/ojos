@@ -21,6 +21,7 @@ package final class SetupModel {
     private var undo: Undo?
     private var pending: Task<Void, Never>?
     private var woke = false
+    private var lastDisplayIDs: Setup.ID?
     package private(set) var live: Setup?
     package private(set) var fileError: String?
     package private(set) var displayError: String?
@@ -105,7 +106,8 @@ package final class SetupModel {
             undo = nil
             return
         }
-        let connected = next.id != live?.id
+        let connected = next.id != lastDisplayIDs
+        lastDisplayIDs = next.id
         if connected || wake || live?.differences(from: next).isEmpty == false {
             undo = nil
             notice = nil

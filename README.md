@@ -22,8 +22,10 @@ Ojos makes the switch for you. Everything stays on your Mac.
 
 ### Build from source
 
-Ojos runs on **macOS 15 or later**. Build with the **Xcode 27 Command Line
-Tools** (Swift 6.4 and the macOS 27 SDK). You don’t need the Xcode app.
+The built app runs on Apple silicon Macs with **macOS 15 or later**.
+Building from source requires **macOS 26.6 or later** on Apple silicon and the
+**Xcode 27 Command Line Tools** (Swift 6.4 and the macOS 27 SDK). You don’t
+need the Xcode app.
 
 ```sh
 git clone https://github.com/jethros-projects/ojos.git
@@ -87,9 +89,10 @@ Both originals stay untouched. The new file keeps the old settings for
 displays you haven’t connected yet.
 
 For each new combination, Ojos applies enabled matches in file order to the
-attached, built-in or main display. The last assignment wins. Other displays
-keep their current resolutions. Deleting a setup prevents reimport for that
-combination.
+attached, built-in or main display. The last available resolution for each
+display wins. If none are available, Ojos flags the first requested resolution.
+Other displays keep their current resolutions. Deleting a setup prevents
+reimport for that combination.
 
 </details>
 
