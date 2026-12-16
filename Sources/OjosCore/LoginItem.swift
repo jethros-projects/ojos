@@ -1,7 +1,11 @@
 import Foundation
 import Observation
 
-package enum LoginStatus { case off, enabled, approval, unavailable }
+package enum LoginStatus {
+    case off, missingRecord, enabled, approval, unavailable
+
+    var canRegister: Bool { self == .off || self == .missingRecord }
+}
 
 @MainActor
 package protocol LoginService {
@@ -25,7 +29,7 @@ package final class LoginItem {
         self.defaults = defaults
         self.home = home
         status = service.status
-        configure(enabled: !defaults.bool(forKey: key) && status == .off ? true : nil)
+        configure(enabled: !defaults.bool(forKey: key) && status.canRegister ? true : nil)
     }
 
     package func refresh() { status = service.status }
@@ -34,9 +38,9 @@ package final class LoginItem {
     package func configure(enabled: Bool?) {
         do {
             try retireAgent()
-            defaults.set(true, forKey: key)
-            if enabled == true, service.status == .off { try service.register() }
+            if enabled == true, service.status.canRegister { try service.register() }
             if enabled == false, service.status == .enabled { try service.unregister() }
+            if service.status != .unavailable { defaults.set(true, forKey: key) }
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription

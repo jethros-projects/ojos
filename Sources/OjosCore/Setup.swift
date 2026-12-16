@@ -49,6 +49,7 @@ package struct Mode: Codable, Hashable {
 
 package struct Display: Codable, Identifiable, Equatable {
     package let name: String
+    private let macName: String?
     package let builtIn: Bool
     package let main: Bool
     package let vendor: UInt32
@@ -59,8 +60,9 @@ package struct Display: Codable, Identifiable, Equatable {
     package let defaultMode: Mode?
 
     package init(name: String, builtIn: Bool, main: Bool, vendor: UInt32, model: UInt32, serial: UInt32,
-                 mode: Mode, choices: [Mode], defaultMode: Mode? = nil) {
+                 mode: Mode, choices: [Mode], defaultMode: Mode? = nil, macName: String? = nil) {
         self.name = name
+        self.macName = macName
         self.builtIn = builtIn
         self.main = main
         self.vendor = vendor
@@ -79,7 +81,7 @@ package struct Display: Codable, Identifiable, Equatable {
     package var offered: Mode? { choices.first { $0 == mode } ?? choices.first(where: mode.matches) }
     package var shortName: String {
         guard builtIn else { return name }
-        return name.contains("XDR") || name.contains("MacBook Pro") ? "MacBook Pro" : "Built-in display"
+        return macName ?? "Built-in display"
     }
 }
 

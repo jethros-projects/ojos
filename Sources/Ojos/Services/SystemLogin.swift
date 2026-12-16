@@ -1,3 +1,4 @@
+import Foundation
 import OjosCore
 import ServiceManagement
 
@@ -5,11 +6,12 @@ struct SystemLogin: LoginService {
     private let item = SMAppService.mainApp
 
     var status: LoginStatus {
-        switch item.status {
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return .unavailable }
+        return switch item.status {
         case .notRegistered: .off
         case .enabled: .enabled
         case .requiresApproval: .approval
-        case .notFound: .unavailable
+        case .notFound: .missingRecord
         @unknown default: .unavailable
         }
     }
