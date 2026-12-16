@@ -25,5 +25,5 @@ labels: bug
 
 ## Notes
 
-Paste the relevant rule from `~/.config/ojos/automations.json` if it is safe to
-share.
+Describe the setup and its saved resolutions. Don’t post your config file or
+monitor serial numbers.

@@ -5,12 +5,23 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
-  swift-build:
-    runs-on: macos-15
+  build:
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v7
       - name: Swift version
         run: swift --version
-      - name: Build
-        run: swift build
+      - name: Test
+        run: swift test --scratch-path "$RUNNER_TEMP/ojos-build"
+      - name: Build and check signed app
+        run: |
+          export OJOS_SCRATCH_PATH="$RUNNER_TEMP/ojos-build"
+          export OJOS_DIST_DIR="$RUNNER_TEMP/dist"
+          ./script/build_and_run.sh build
+          binary="$OJOS_DIST_DIR/Ojos.app/Contents/MacOS/Ojos"
+          xcrun vtool -show-build "$binary" | grep -E '^[[:space:]]*sdk 27\.'
+          xcrun vtool -show-build "$binary" | grep -E '^[[:space:]]*minos 15\.0$'
