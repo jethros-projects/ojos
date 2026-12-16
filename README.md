@@ -1,6 +1,6 @@
 <h1 align="center">Ojos</h1>
 <p align="center"><strong>macOS forgets your resolutions. Ojos doesn't.</strong></p>
-<p align="center">A tiny Mac menu bar app that remembers how you like every screen, at every desk, and puts it back the moment you plug in.</p>
+<p align="center">A tiny Mac menu bar app that puts every screen back how you like it when you plug in.</p>
 <p align="center">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-314f40?style=flat-square"></a>
   <a href="#build-from-source"><img alt="macOS 15 or later" src="https://img.shields.io/badge/macOS-15%2B-314f40?style=flat-square"></a>
