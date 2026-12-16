@@ -2,10 +2,14 @@ import OjosCore
 import SwiftUI
 
 struct ContentView: View {
+    private enum SidebarFocus: Hashable {
+        case list
+        case editor
+    }
+
     @Bindable var model: SetupModel
     @Environment(\.colorScheme) private var scheme
-    @FocusState private var focusedSetup: Setup.ID?
-    @FocusState private var editing: Bool
+    @FocusState private var focus: SidebarFocus?
     private var palette: SetupPalette { SetupPalette(scheme: scheme) }
 
     var body: some View {
@@ -43,19 +47,33 @@ struct ContentView: View {
     }
 
     private var sidebar: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 2) {
-                if let current = model.current {
-                    heading("Connected now")
-                    row(current, state: model.state(of: current))
-                }
-                if !model.others.isEmpty {
-                    heading("Other saved setups").padding(.top, 12)
-                    ForEach(model.others) { setup in row(setup, state: .away) }
-                }
+        ScrollViewReader { proxy in
+            ScrollView {
+                rows
             }
-            .padding(.horizontal, 8)
-            .padding(.bottom, 10)
+            .onChange(of: model.selection) { _, id in
+                if let id { proxy.scrollTo(id) }
+            }
+        }
+        .focusable(model.renaming == nil, interactions: .edit)
+        .focusEffectDisabled()
+        .focused($focus, equals: .list)
+        .onKeyPress(.return) {
+            guard focus == .list, let selected = model.selected else { return .ignored }
+            model.beginRename(selected)
+            return .handled
+        }
+        .onMoveCommand { direction in
+            guard focus == .list, direction == .up || direction == .down else { return }
+            let ids = [model.current?.id].compactMap { $0 } + model.others.map(\.id)
+            guard let index = ids.firstIndex(where: { $0 == model.selection }) else { return }
+            let next = index + (direction == .up ? -1 : 1)
+            if ids.indices.contains(next) { model.selection = ids[next] }
+        }
+        .onDeleteCommand {
+            if focus == .list, let selected = model.selection, !model.busy, model.fileError == nil {
+                model.pendingDeletion = model.saved(selected)
+            }
         }
         .padding(.top, 43)
         .background {
@@ -73,21 +91,21 @@ struct ContentView: View {
             .overlay(shape.strokeBorder(.white.opacity(scheme == .dark ? 0.16 : 0.85), lineWidth: 0.5))
             .shadow(color: .black.opacity(0.1), radius: 11, y: 6)
         }
-        .onMoveCommand { direction in
-            guard !editing, direction == .up || direction == .down else { return }
-            let ids = [model.current?.id].compactMap { $0 } + model.others.map(\.id)
-            guard let index = ids.firstIndex(where: { $0 == model.selection }) else { return }
-            let next = index + (direction == .up ? -1 : 1)
-            if ids.indices.contains(next) {
-                model.selection = ids[next]
-                focusedSetup = ids[next]
+    }
+
+    private var rows: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let current = model.current {
+                heading("Connected now")
+                row(current, state: model.state(of: current)).id(current.id)
+            }
+            if !model.others.isEmpty {
+                heading("Other saved setups").padding(.top, 12)
+                ForEach(model.others) { setup in row(setup, state: .away) }
             }
         }
-        .onDeleteCommand {
-            if let selected = focusedSetup, !editing, !model.busy, model.fileError == nil {
-                model.pendingDeletion = model.saved(selected)
-            }
-        }
+        .padding(.horizontal, 8)
+        .padding(.bottom, 10)
     }
 
     private func heading(_ text: String) -> some View {
@@ -102,18 +120,18 @@ struct ContentView: View {
                 .textFieldStyle(.roundedBorder)
                 .padding(.horizontal, 8)
                 .frame(height: 44)
-                .focused($editing)
-                .onAppear { editing = true }
+                .focused($focus, equals: .editor)
+                .onAppear { focus = .editor }
                 .onSubmit {
                     model.finishRename()
-                    focusedSetup = setup.id
+                    focus = .list
                 }
                 .onExitCommand {
                     model.renaming = nil
-                    focusedSetup = setup.id
+                    focus = .list
                 }
-                .onChange(of: editing) {
-                    if !editing && model.renaming == setup.id { model.finishRename() }
+                .onChange(of: focus) { old, new in
+                    if old == .editor, new != .editor, model.renaming == setup.id { model.finishRename() }
                 }
         } else {
             setupButton(setup, state: state)
@@ -124,7 +142,7 @@ struct ContentView: View {
         let selected = setup.id == model.selection
         return Button {
             model.selection = setup.id
-            focusedSetup = setup.id
+            focus = .list
         } label: {
             HStack(spacing: 9) {
                 Group {
@@ -149,13 +167,7 @@ struct ContentView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .focused($focusedSetup, equals: setup.id)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .onKeyPress(.return) {
-            guard selected else { return .ignored }
-            model.beginRename(setup)
-            return .handled
-        }
         .contextMenu {
             RenameButton()
                 .disabled(model.busy || model.fileError != nil)
