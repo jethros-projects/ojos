@@ -49,7 +49,7 @@ package struct Mode: Codable, Hashable {
 
 package struct Display: Codable, Identifiable, Equatable {
     package let name: String
-    private let macName: String?
+    fileprivate let macName: String?
     package let builtIn: Bool
     package let main: Bool
     package let vendor: UInt32
@@ -83,6 +83,25 @@ package struct Display: Codable, Identifiable, Equatable {
         guard builtIn else { return name }
         return macName ?? "Built-in display"
     }
+
+    package func pickerModes(current: Mode?) -> [Mode] {
+        let reference = defaultMode ?? current ?? offered ?? mode
+        let aspect = Double(reference.width) / Double(reference.height)
+        let candidates = choices.filter {
+            $0.requireHiDPI == reference.requireHiDPI &&
+                abs(Double($0.width) / Double($0.height) / aspect - 1) < 0.01
+        }
+        let rate = (current ?? mode).refreshRate
+        let resolutions = Dictionary(grouping: candidates, by: \.resolution).values.compactMap { modes in
+            modes.first { $0.refreshRate == rate } ?? modes.min(by: Mode.preferred)
+        }.sorted(by: Mode.preferred)
+        let center = resolutions.firstIndex { $0.resolution == reference.resolution } ?? 0
+        let start = max(0, min(center - 2, resolutions.count - 5))
+        var result = Dictionary(uniqueKeysWithValues: resolutions.dropFirst(start).prefix(5).map { ($0.resolution, $0) })
+        if let current { result[current.resolution] = current }
+        if let offered { result[offered.resolution] = offered }
+        return result.values.sorted(by: Mode.preferred)
+    }
 }
 
 package struct Setup: Codable, Identifiable, Equatable {
@@ -93,7 +112,7 @@ package struct Setup: Codable, Identifiable, Equatable {
 
     package var name: String {
         let external = displays.filter { !$0.builtIn }.map(\.name)
-        if external.isEmpty { return "\(displays.first?.shortName ?? "Mac") on its own" }
+        if external.isEmpty { return "This \(displays.first?.macName ?? "Mac")" }
         return external.joined(separator: " + ")
     }
 

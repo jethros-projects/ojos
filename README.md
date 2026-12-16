@@ -38,21 +38,28 @@ Quit any older copy and [back up version 1](#upgrading-from-version-1) if
 you’re upgrading. Open **Ojos.app** in Finder and look for the displays icon
 in the menu bar.
 
+If you keep version 1 as a backup, make sure your Dock shortcut points to
+the new **Ojos.app**. Both copies have the same name. If the Dock still
+shows the old white frame, remove the old shortcut and drag the new app
+to the Dock from Finder.
+
 On first launch, Ojos asks macOS to start it at login. You can turn
-off **Launch at login** in **Settings…** or use **Open Login Items…** if
+off **Launch at login** in **Settings** or use **Open Login Items** if
 macOS needs approval.
 
 ### Save your first setup
 
-1. Choose **Open Ojos…** from the menu bar. **Connected now** shows the
+1. Choose **Open Ojos** from the menu bar. **Connected now** shows the
    displays you’re using together. That’s one setup.
 2. Choose **Save This Setup** to keep the current resolutions. Or pick a
-   resolution in the window or menu bar to apply it and save the setup at once.
+   resolution in the window to apply it and save the setup at once.
 3. Connect or disconnect a monitor and save the new combination. Close the
    window when you’re done. Ojos stays in the menu bar.
 
 Ojos restores saved resolutions at launch, on wake and when those displays
 reconnect. You can turn off **Restore automatically** for each setup.
+With the window closed, brief notices offer **Save** for a new setup or
+**Undo** after a restore.
 
 ### Change a setup
 
@@ -62,8 +69,14 @@ reconnect. You can turn off **Restore automatically** for each setup.
   display no longer offers a saved resolution, Ojos flags it instead of guessing.
 - To rename a setup, right-click it and choose **Rename**, or select it and
   press Return; clear the name to go back to the automatic label.
-- Right-click a setup and choose **Delete Setup…** to forget it without
-  changing your screens. **Undo Last Change** is in the menu bar.
+- Right-click a setup and choose **Delete Setup** to forget it without
+  changing your screens. To undo, press **⌘Z** in the Ojos window or choose
+  **Edit → Undo Last Change**.
+
+The picker shows a short list of sizes, including your saved and current
+resolutions. Ojos keeps the current refresh rate when the new size supports
+it, otherwise it uses the highest available rate for that scale. Saved
+setups keep their exact refresh rates.
 
 Ojos uses the active displays reported by CoreGraphics. It matches external
 displays by vendor, model and serial number, not by name or port. If two
@@ -76,7 +89,7 @@ Before opening Ojos 2, back up `~/.config/ojos/` and, if present,
 `~/Library/LaunchAgents/com.jethrosprojects.ojos.plist`. If Ojos recognizes
 the old login job, it moves it to a `.plist.bak` file in `~/.config/ojos/`.
 
-Ojos 2 saves setups in `~/.config/ojos/setups.json`. Choose **Settings… → Show
+Ojos 2 saves setups in `~/.config/ojos/setups.json`. Choose **Settings → Show
 in Finder** to find it. If Ojos can’t read a file, it won’t replace it.
 Correct it or restore a backup, then reopen Ojos.
 

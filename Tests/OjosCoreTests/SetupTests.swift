@@ -437,6 +437,62 @@ struct SetupTests {
         #expect(!normal.matches(mode(2560, 1440, scale: 1)))
     }
 
+    @Test func retinaPickerOffersOnlyTheFiveFullHeightSizes() {
+        let sizes = [(2056, 1329), (1728, 1117), (1496, 967), (1312, 848), (1168, 755)]
+        let expected = sizes.map { mode($0.0, $0.1, hz: 120) }
+        let alternates = sizes.map { mode($0.0, $0.1) } + [mode(1728, 1080), mode(3456, 2234, scale: 1)]
+        let display = Display(name: "Retina", builtIn: true, main: true, vendor: 1, model: 1, serial: 0,
+                              mode: expected[1], choices: alternates + expected, defaultMode: expected[1])
+        #expect(display.pickerModes(current: expected[1]) == expected)
+        #expect(display.choices == alternates + expected)
+    }
+
+    @Test func pickerPinsExceptionsAndPreservesTheCurrentRate() {
+        let current = mode(1280, 800, hz: 100, scale: 1)
+        let saved = mode(960, 600, hz: 60)
+        let sizes = [3200, 2880, 2560, 2304, 2048, 1920, 1600]
+        let fast = sizes.map { mode($0, $0 * 9 / 16, hz: 120) }
+        let matching = sizes.map { mode($0, $0 * 9 / 16, hz: 100) }
+        let display = Display(name: "External", builtIn: false, main: true, vendor: 1, model: 1, serial: 1,
+                              mode: saved, choices: fast + matching + [saved, current], defaultMode: normal)
+        let options = display.pickerModes(current: current)
+        #expect(options == Array(matching.prefix(5)) + [current, saved])
+        #expect(display.pickerModes(current: nil) == Array(fast.prefix(5)) + [saved])
+    }
+
+    @Test func importedRefreshRateSurvivesPickerFilteringAndRestart() throws {
+        let imported = mode(1920, 1080, hz: 100, scale: 1)
+        let other = mode(1920, 1080, hz: 120, scale: 1)
+        let display = Display(name: lg.name, builtIn: false, main: false, vendor: lg.vendor, model: lg.model,
+                              serial: lg.serial, mode: other, choices: [large, normal, other, imported], defaultMode: normal)
+        let trigger = LegacyRule.Trigger(builtIn: false, main: nil, vendor: lg.vendor, model: lg.model,
+                                         serial: lg.serial, displayName: lg.name)
+        let assignment = LegacyRule.Assignment(id: UUID(), target: .triggerDisplay, mode: imported)
+        let legacy = LegacyRule(id: UUID(), name: "Desk", isEnabled: true, trigger: trigger,
+                                assignments: [assignment], createdAt: .now, updatedAt: .now)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try sandbox.write(encoder.encode([legacy]), at: "ojos/automations.json")
+        screens.displays = [display]
+        let saved = try #require(start().current?.displays.first)
+        #expect(screens.displays.first?.mode == imported)
+        #expect(saved.pickerModes(current: other).filter { $0.width == 1920 } == [imported])
+        #expect(start().current?.displays.first?.mode == imported)
+    }
+
+    @Test(arguments: ["MacBook Pro", "MacBook Air", "iMac"])
+    func soloNameUsesTheModelUnlessRenamed(_ product: String) throws {
+        screens.displays = [Display(name: "Retina", builtIn: true, main: true, vendor: 1, model: 1, serial: 0,
+                                    mode: panel, choices: [panel], macName: product)]
+        let model = start()
+        let solo = try #require(model.current)
+        #expect(model.name(of: solo) == "This \(product)")
+        model.beginRename(solo)
+        model.nameDraft = "MacBook Pro on its own"
+        model.finishRename()
+        #expect(start().name(of: solo) == "MacBook Pro on its own")
+    }
+
     private func fixture() throws -> Data {
         let url = try #require(Bundle.module.url(forResource: "automations", withExtension: "json"))
         return try Data(contentsOf: url)

@@ -16,6 +16,8 @@ struct OjosApp: App {
     var body: some Scene {
         Window("Ojos", id: "main") {
             ContentView(model: model)
+                .onAppear { delegate.setupWindowOpen = true }
+                .onDisappear { delegate.setupWindowOpen = false }
                 .frame(minWidth: 720, minHeight: 480)
                 .toolbar {
                     if #available(macOS 26, *) {
@@ -32,6 +34,10 @@ struct OjosApp: App {
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
         .commands {
+            CommandGroup(replacing: .appSettings) {
+                SettingsLink { Text("Settings") }
+                    .keyboardShortcut(",")
+            }
             if model.renaming == nil {
                 CommandGroup(replacing: .undoRedo) {
                     Button("Undo Last Change", action: model.undoLastChange)
@@ -45,7 +51,7 @@ struct OjosApp: App {
         }
 
         MenuBarExtra {
-            StatusMenu(model: model)
+            StatusMenu()
         } label: {
             let problem = model.fileError != nil || model.displayError != nil || model.current?.unavailable != nil
             Label("Ojos", systemImage: problem ? "exclamationmark.triangle" : "display.2")
@@ -62,6 +68,7 @@ struct OjosApp: App {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    var setupWindowOpen = false
     private var panel: NSPanel?
     private var dismissal: Task<Void, Never>?
 
@@ -79,7 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             do { try await Task.sleep(for: .seconds(7)) } catch { return }
             model.dismissNotice()
         }
-        guard !NSApp.isActive, let screen = NSScreen.main else { return }
+        guard !setupWindowOpen || !NSApp.isActive, let screen = NSScreen.main else { return }
         let view = NSHostingView(rootView: NoticeView(model: model, notice: notice))
         let frame = screen.visibleFrame
         let size = view.fittingSize

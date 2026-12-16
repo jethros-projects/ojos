@@ -183,9 +183,15 @@ struct ContentView: View {
                     .disabled(model.busy || model.fileError != nil)
             }
             Divider()
-            Button("Delete Setup…", role: .destructive) { model.pendingDeletion = setup }
+            Button("Delete Setup", role: .destructive) { model.pendingDeletion = setup }
                 .disabled(state == .new || model.busy || model.fileError != nil)
         }
         .renameAction { model.beginRename(setup) }
+    }
+}
+
+extension SetupModel {
+    func automatic(for id: Setup.ID) -> Binding<Bool> {
+        Binding(get: { self.saved(id)?.automatic ?? false }, set: { self.setAutomatic($0, for: id) })
     }
 }
