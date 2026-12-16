@@ -50,8 +50,16 @@ struct OjosApp: App {
             StatusMenu()
         } label: {
             let problem = model.fileError != nil || model.displayError != nil || model.current?.unavailable != nil
-            Label("Ojos", systemImage: problem ? "exclamationmark.triangle" : "display.2")
-                .accessibilityLabel("Ojos")
+            Label {
+                Text("Ojos")
+            } icon: {
+                if problem {
+                    Image(systemName: "exclamationmark.triangle")
+                } else {
+                    Image(nsImage: .ojosMenuBar).renderingMode(.template)
+                }
+            }
+            .accessibilityLabel("Ojos")
         }
         .menuBarExtraStyle(.menu)
 
