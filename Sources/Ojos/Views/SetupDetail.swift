@@ -85,12 +85,12 @@ struct SetupDetail: View {
                             .frame(minHeight: 46)
                         }
                         Text(connected
-                             ? "Pick a resolution here or from the menu bar. Ojos applies it and remembers it for this setup."
+                             ? "Pick a resolution. Ojos applies it and remembers it for this setup."
                              : "Changes here are used the next time these displays connect.")
                             .font(.callout).foregroundStyle(.secondary).padding(.horizontal, 4)
                     }
                     if state != .new {
-                        Button("Delete This Setup…", action: delete)
+                        Button("Delete This Setup", action: delete)
                             .buttonStyle(.bordered)
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }
@@ -165,15 +165,17 @@ struct SetupDetail: View {
     }
 
     private func resolutionMenu(_ display: Display) -> some View {
-        Picker("Resolution for \(display.name)", selection: Binding(
+        let current = connected ? model.live?[display.id]?.mode : nil
+        return Picker("Resolution for \(display.name)", selection: Binding(
             get: { display.offered ?? display.mode },
             set: { model.pick($0, display: display.id, in: setup.id) }
         )) {
             if display.offered == nil {
                 Text("\(display.mode.title) (unavailable)").tag(display.mode).disabled(true)
             }
-            ForEach(display.choices, id: \.self) { choice in
-                Text(choice.title + (display.defaultMode == choice ? " (Default)" : "")).tag(choice)
+            ForEach(display.pickerModes(current: current), id: \.self) { choice in
+                let standard = choice.resolution == display.defaultMode?.resolution
+                Text(choice.resolution + (standard ? " (Default)" : "")).tag(choice)
             }
         }
         .pickerStyle(.menu)
