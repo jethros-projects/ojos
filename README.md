@@ -13,7 +13,7 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-![Ojos showing an LG UltraFine at 2304 × 1296 and a MacBook Pro at 1496 × 967, with automatic restore on](docs/assets/ojos-setup.png)
+![Ojos showing an LG UltraFine at 2304 × 1296 and a MacBook Pro at 1496 × 967, with automatic restore on](docs/assets/ojos-window.png)
 <p align="center"><sub>Back at the desk. Both screens match their saved resolutions. Ojos 2 on macOS 27.</sub></p>
 
 Unplug your MacBook and the text is tiny. Make it bigger, plug back in, and

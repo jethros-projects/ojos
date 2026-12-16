@@ -7,7 +7,7 @@ Keep Ojos small, local and easy to use from the menu bar.
 Follow the [build instructions](README.md#build-from-source). Before a PR:
 
 ```sh
-swift test --enable-swift-testing --scratch-path "$HOME/Library/Caches/com.jethrosprojects.ojos/tests"
+swift test --scratch-path "$HOME/Library/Caches/com.jethrosprojects.ojos/tests"
 ./script/build_and_run.sh build
 ```
 
