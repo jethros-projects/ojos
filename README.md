@@ -121,4 +121,5 @@ reimport for that combination.
 **To roll back**, turn off **Launch at login**, quit Ojos and build
 [v1.0.0](https://github.com/jethros-projects/ojos/tree/v1.0.0). Version 1
 uses its original file and recreates its LaunchAgent. Changes made in Ojos 2
-don’t sync back.
+don’t sync back. When you return to Ojos 2, turn **Settings → Launch at login**
+back on if you want Ojos to start automatically.
