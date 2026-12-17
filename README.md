@@ -72,6 +72,13 @@ With the window closed, brief notices offer **Save** for a new setup or
 
 ### Change a setup
 
+- In **Right now**, drag a display past another and release to move it on
+  your Mac and save the order. Or right-click a display and choose a move.
+  Ojos keeps the main display and the alignment across the row or column.
+  Mirrored displays and mixed layouts can’t be reordered here.
+- Older setups keep managing resolutions only until you move a display or
+  choose **Save Current**. New setups also remember the order when you
+  choose **Save This Setup**.
 - If macOS changes a resolution while you’re connected, choose **Restore Saved**
   to switch back or **Save Current** to keep the change.
 - Select a disconnected setup to edit it using the last known choices. If a

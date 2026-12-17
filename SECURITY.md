@@ -22,7 +22,7 @@ Ojos does not:
 Ojos does:
 
 - enumerate active displays with CoreGraphics
-- set display modes with CoreGraphics
+- set display modes and the order of extended displays with CoreGraphics
 - write `~/.config/ojos/setups.json`, which includes hardware identifiers,
   available resolutions and any imported version 1 settings
 - read, but never change, old `automations.json` files under `~/.config/ojos`

@@ -80,6 +80,7 @@ struct Library: Codable, Equatable {
     func imported(for live: Setup) -> Setup? {
         guard !excluded.contains(live.id) else { return nil }
         var result = live
+        result.clearOrigins()
         var assigned = Set<Int>()
         for rule in legacy where rule.isEnabled {
             guard let trigger = live.displays.firstIndex(where: rule.trigger.matches) else { continue }
