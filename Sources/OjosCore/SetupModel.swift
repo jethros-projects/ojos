@@ -191,16 +191,26 @@ package final class SetupModel {
         return revert
     }
 
-    private func applyAndSave(_ setup: Setup, changes: [Display]) throws {
+    private func applyAndSave(_ setup: Setup, changes: [Display], fitting order: DisplayOrder?) throws {
         let before = library
         var revert: [Display] = []
         if let live, live.id == setup.id {
             try verify(live)
             revert = try change(changes, on: live)
         }
-        var updated = library
-        updated[setup.id] = setup
         do {
+            var saved = setup
+            if let order {
+                if let arranged = try? setup.arranged(order) {
+                    saved = arranged
+                } else if let live, live.order == order, setup.differences(from: live).isEmpty {
+                    saved = setup.withOrigins(from: live)
+                } else {
+                    saved = try setup.arranged(order, fittingSavedModes: true)
+                }
+            }
+            var updated = library
+            updated[saved.id] = saved
             try persist(updated)
         } catch {
             if let live, !revert.isEmpty { try change(revert, on: live) }
@@ -217,14 +227,13 @@ package final class SetupModel {
             if library[id] == nil { setup.clearOrigins() }
             let order = setup.order
             setup.displays[index].mode = mode
-            if let order { setup = try setup.arranged(order, fittingSavedModes: true) }
             let target = setup.displays[index]
             var changes: [Display] = []
             if let live, live.id == id, let actual = live[display], !mode.matches(actual.mode) {
-                changes = try live.applying([target], order: order == nil ? nil : live.order)
+                changes = live.applying([target], order: order == nil ? nil : live.order)
             }
             guard setup != library[id] || !changes.isEmpty else { return }
-            try applyAndSave(setup, changes: changes)
+            try applyAndSave(setup, changes: changes, fitting: order)
             notice = Notice(live?.id == id ? "\(target.shortName) set to \(mode.resolution) and saved"
                 : "Saved for the next time \(name(of: setup)) connects")
         }
@@ -248,10 +257,8 @@ package final class SetupModel {
 
     private func saveArrangement(_ arranged: Setup) throws {
         guard let order = arranged.order else { throw OjosError("The display arrangement changed. Try again.") }
-        var saved = library[arranged.id] ?? arranged
-        for i in saved.displays.indices { saved.displays[i].origin = arranged[saved.displays[i].id]?.origin }
-        saved = try saved.arranged(order, fittingSavedModes: true)
-        try applyAndSave(saved, changes: arranged.displays)
+        let saved = (library[arranged.id] ?? arranged).withOrigins(from: arranged)
+        try applyAndSave(saved, changes: arranged.displays, fitting: order)
     }
 
     package func saveCurrent() {
@@ -270,7 +277,8 @@ package final class SetupModel {
             let modes = saved.differences(from: live).filter { $0.offered != nil }
             guard !modes.isEmpty || saved.arrangementDifference(from: live) != nil else { return }
             let order = live.order == nil ? nil : saved.order
-            let changes = try live.applying(modes, order: order, alignment: saved)
+            let changes = live.applying(modes, order: order, alignment: saved)
+            guard !changes.isEmpty, changes != live.displays else { return }
             try verify(live)
             let revert = try change(changes, on: live)
             undo = Undo(library: library, changes: revert)
