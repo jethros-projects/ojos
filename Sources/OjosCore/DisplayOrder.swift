@@ -29,6 +29,24 @@ package struct DisplayOrder: Equatable {
     }
 }
 
+package struct DisplayAlignment {
+    package let position: Int
+    package let limits: ClosedRange<Int>
+    package let start: Int
+    package let center: Int
+    package let end: Int
+
+    package func dragged(by distance: CGFloat, scale: CGFloat) -> Int {
+        guard scale > 0 else { return position }
+        let proposed = CGFloat(position) + distance / scale
+        let nearest = [start, center, end].filter(limits.contains).min {
+            abs(CGFloat($0) - proposed) < abs(CGFloat($1) - proposed)
+        }
+        if let nearest, abs(CGFloat(nearest) - proposed) * scale <= 4 { return nearest }
+        return min(max(Int(proposed.rounded()), limits.lowerBound), limits.upperBound)
+    }
+}
+
 extension Setup {
     package var order: DisplayOrder? {
         let frames = displays.compactMap { display in display.frame.map { (id: display.id, frame: $0) } }
@@ -45,6 +63,40 @@ extension Setup {
             if joined { return DisplayOrder(vertical: vertical, ids: sorted.map { $0.id }) }
         }
         return nil
+    }
+
+    package func alignment(for id: Display.ID) -> DisplayAlignment? {
+        guard let order, let index = order.ids.firstIndex(of: id),
+              let main = order.ids.firstIndex(where: { self[$0]?.main == true }), index != main,
+              let frame = self[id]?.frame else { return nil }
+        func span(_ rect: CGRect) -> Range<Int> {
+            order.vertical ? Int(rect.minX)..<Int(rect.maxX) : Int(rect.minY)..<Int(rect.maxY)
+        }
+        let current = span(frame)
+        let step = index < main ? 1 : -1
+        guard let neighbour = self[order.ids[index + step]]?.frame else { return nil }
+        let reference = span(neighbour)
+        var lower = reference.lowerBound - current.count + 1
+        var upper = reference.upperBound - 1
+        if order.ids.indices.contains(index - step), let other = self[order.ids[index - step]]?.frame {
+            lower = max(lower, span(other).lowerBound - current.count + 1)
+            upper = min(upper, span(other).upperBound - 1)
+        }
+        let start = reference.lowerBound
+        let end = reference.upperBound - current.count
+        return DisplayAlignment(position: current.lowerBound, limits: lower...upper,
+                                start: start, center: (start + end) / 2, end: end)
+    }
+
+    package func aligning(_ id: Display.ID, at position: Int) -> Setup? {
+        guard let alignment = alignment(for: id), alignment.limits.contains(position),
+              let value = Int32(exactly: position), value != alignment.position,
+              let index = displays.firstIndex(where: { $0.id == id }),
+              let origin = displays[index].origin else { return nil }
+        var result = self
+        result.displays[index].origin = order?.vertical == true
+            ? DisplayOrigin(x: value, y: origin.y) : DisplayOrigin(x: origin.x, y: value)
+        return result
     }
 
     func arranged(_ order: DisplayOrder, fittingSavedModes: Bool = false) throws -> Setup {

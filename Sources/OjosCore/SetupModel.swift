@@ -233,13 +233,25 @@ package final class SetupModel {
     package func move(_ display: Display.ID, to index: Int, in expected: Setup) {
         perform {
             guard let live, live == expected, let order = live.order?.moving(display, to: index) else { return }
-            let arranged = try live.arranged(order)
-            var saved = library[live.id] ?? live
-            for i in saved.displays.indices { saved.displays[i].origin = arranged[saved.displays[i].id]?.origin }
-            saved = try saved.arranged(order, fittingSavedModes: true)
-            try applyAndSave(saved, changes: arranged.displays)
+            try saveArrangement(live.arranged(order))
             notice = Notice("Display order changed and saved")
         }
+    }
+
+    package func align(_ display: Display.ID, at position: Int, in expected: Setup) {
+        perform {
+            guard let live, live == expected, let arranged = live.aligning(display, at: position) else { return }
+            try saveArrangement(arranged)
+            notice = Notice("Display position changed and saved")
+        }
+    }
+
+    private func saveArrangement(_ arranged: Setup) throws {
+        guard let order = arranged.order else { throw OjosError("The display arrangement changed. Try again.") }
+        var saved = library[arranged.id] ?? arranged
+        for i in saved.displays.indices { saved.displays[i].origin = arranged[saved.displays[i].id]?.origin }
+        saved = try saved.arranged(order, fittingSavedModes: true)
+        try applyAndSave(saved, changes: arranged.displays)
     }
 
     package func saveCurrent() {

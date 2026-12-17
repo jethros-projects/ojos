@@ -50,7 +50,8 @@ struct SetupDetail: View {
                         .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 13))
                         .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(tint.opacity(0.32), lineWidth: 0.5))
                     }
-                    DisplayMap(setup: setup, live: connected ? model.live : nil, palette: palette, move: model.move)
+                    DisplayMap(setup: setup, live: connected ? model.live : nil, palette: palette,
+                               move: model.move, align: model.align)
                         .padding(.horizontal, 12)
                         .background(palette.map, in: RoundedRectangle(cornerRadius: 14))
                     VStack(alignment: .leading, spacing: 6) {
