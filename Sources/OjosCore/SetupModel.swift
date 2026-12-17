@@ -214,7 +214,7 @@ package final class SetupModel {
             if library[id] == nil { setup.clearOrigins() }
             let order = setup.order
             setup.displays[index].mode = mode
-            if let order { setup = try setup.arranged(order) }
+            if let order { setup = try setup.arranged(order, fittingSavedModes: true) }
             let target = setup.displays[index]
             var changes: [Display] = []
             if let live, live.id == id, let actual = live[display], !mode.matches(actual.mode) {
@@ -233,7 +233,7 @@ package final class SetupModel {
             let arranged = try live.arranged(order)
             var saved = library[live.id] ?? live
             for i in saved.displays.indices { saved.displays[i].origin = arranged[saved.displays[i].id]?.origin }
-            saved = try saved.arranged(order)
+            saved = try saved.arranged(order, fittingSavedModes: true)
             try applyAndSave(saved, changes: arranged.displays)
             notice = Notice("Display order changed and saved")
         }
