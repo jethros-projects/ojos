@@ -163,18 +163,23 @@ extension Setup {
         }
     }
 
-    func applying(_ modes: [Display], order: DisplayOrder?, alignment: Setup? = nil) throws -> [Display] {
+    func withOrigins(from other: Setup) -> Setup {
+        var result = self
+        for i in displays.indices { result.displays[i].origin = other[displays[i].id]?.origin }
+        return result
+    }
+
+    func applying(_ modes: [Display], order: DisplayOrder?, alignment: Setup? = nil) -> [Display] {
         if let order {
             var target = self
             for i in target.displays.indices {
                 let id = target.displays[i].id
                 if let change = modes.first(where: { $0.id == id }) { target.displays[i].mode = change.mode }
-                if let alignment { target.displays[i].origin = alignment[id]?.origin }
             }
-            if let arranged = try? target.arranged(order, fittingSavedModes: alignment != nil) {
+            if let alignment, let arranged = try? target.withOrigins(from: alignment).arranged(order) {
                 return arranged.displays
             }
-            if modes.isEmpty { throw OjosError("This display arrangement can’t be moved.") }
+            if let arranged = try? target.arranged(order) { return arranged.displays }
         }
         return modes.map { screen in
             var target = screen

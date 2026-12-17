@@ -272,6 +272,50 @@ struct SetupTests {
         #expect(model.saved(desk)?.order == order)
     }
 
+    @Test func unavailableSizeRestoresSideAtLiveHeightWithoutRepeatedWakeChanges() throws {
+        let primary = positioned(laptop, 0, 0)
+        var high = positioned(lg, 1512, -1500)
+        high.mode = large
+        screens.displays = [high, primary]
+        let model = start()
+        model.saveCurrent()
+        screens.displays = [primary]
+        model.refresh()
+        let smaller = Display(name: lg.name, builtIn: false, main: false, vendor: lg.vendor,
+                              model: lg.model, serial: lg.serial, mode: normal, choices: [normal])
+        screens.displays = [positioned(smaller, -2560, -100), primary]
+        model.refresh()
+        #expect(screens.displays == [positioned(smaller, 1512, -100), primary])
+        #expect(model.state(of: try #require(model.current)) == .problem)
+        model.refresh(wake: true)
+        model.refresh(wake: true)
+        #expect(screens.changes.count == 1)
+        #expect(model.notice == nil)
+        #expect(model.saved(desk)?[lg.id]?.origin == high.origin)
+        screens.displays[0] = positioned(lg, 1512, -100)
+        model.refresh(wake: true)
+        #expect(screens.displays == [high, primary])
+    }
+
+    @Test func modeOnlyPickRemembersTheConnectedHeightReportedByMacOS() throws {
+        let primary = positioned(laptop, 0, 0)
+        var high = positioned(lg, 1512, -1500)
+        high.mode = large
+        screens.displays = [high, primary]
+        let model = start()
+        model.saveCurrent()
+        let adjusted = positioned(lg, 1512, -1320)
+        screens.afterApply = { [weak screens] in screens?.displays[0].origin = adjusted.origin }
+        model.pick(normal, display: lg.id, in: desk)
+        screens.afterApply = nil
+        #expect(screens.changes.first?.first?.origin == nil)
+        #expect(model.saved(desk)?[lg.id] == adjusted)
+        #expect(model.state(of: try #require(model.current)) == .match)
+        model.refresh(wake: true)
+        #expect(screens.changes.count == 1)
+        #expect(screens.displays == [adjusted, primary])
+    }
+
     @Test func movingAStackWithDifferentSavedWidthsPreservesLiveAlignment() throws {
         let primary = positioned(laptop, 0, 0)
         screens.displays = [positioned(lg, -100, -1440), primary]
