@@ -115,8 +115,8 @@ struct SetupDetail: View {
                 Text("Save it, and these resolutions come back every time these displays connect.").font(.callout)
             } else if let live = model.live {
                 Text("Your displays have changed since you saved this setup").bold()
-                if setup.orderDiffers(from: live) {
-                    Text("The displays are in a different order.").font(.callout)
+                if let difference = setup.arrangementDifference(from: live) {
+                    Text(difference).font(.callout)
                 }
                 ForEach(setup.differences(from: live)) { display in
                     if let actual = live[display.id] {

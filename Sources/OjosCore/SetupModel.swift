@@ -69,7 +69,7 @@ package final class SetupModel {
         guard library[setup.id] != nil else { return .new }
         if setup.unavailable != nil { return .problem }
         guard let live, setup.id == live.id else { return .away }
-        return setup.differences(from: live).isEmpty && !setup.orderDiffers(from: live) ? .match : .changed
+        return setup.differences(from: live).isEmpty && setup.arrangementDifference(from: live) == nil ? .match : .changed
     }
 
     private func schedule(wake: Bool) {
@@ -173,9 +173,12 @@ package final class SetupModel {
         }
         try controller.apply(changes, to: live.id)
         let after = try snapshot()
-        guard after.id == live.id, changes.allSatisfy({ target in
+        let requested = Setup(displays: changes)
+        let confirmed = !changes.contains(where: { $0.origin != nil }) ||
+            (requested.order != nil && after.order != nil && requested.arrangementDifference(from: after) == nil)
+        guard after.id == live.id, confirmed, changes.allSatisfy({ target in
             guard let actual = after[target.id], target.mode.matches(actual.mode) else { return false }
-            return target.origin == nil || (target.origin == actual.origin && target.main == actual.main)
+            return target.origin == nil || (target.main == actual.main && (!target.main || target.origin == actual.origin))
         }) else {
             schedule(wake: false)
             if changes.contains(where: { $0.origin != nil }), live.id == after.id, after != live,
@@ -253,10 +256,9 @@ package final class SetupModel {
         perform {
             guard let live, let saved = library[live.id] else { return }
             let modes = saved.differences(from: live).filter { $0.offered != nil }
-            guard !modes.isEmpty || saved.orderDiffers(from: live) else { return }
+            guard !modes.isEmpty || saved.arrangementDifference(from: live) != nil else { return }
             let order = live.order == nil ? nil : saved.order
-            let alignment = order?.vertical == live.order?.vertical ? nil : saved
-            let changes = try live.applying(modes, order: order, alignment: alignment)
+            let changes = try live.applying(modes, order: order, alignment: saved)
             try verify(live)
             let revert = try change(changes, on: live)
             undo = Undo(library: library, changes: revert)

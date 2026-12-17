@@ -65,18 +65,19 @@ read your previous login setting.
 3. Connect or disconnect a monitor and save the new combination. Close the
    window when you’re done. Ojos stays in the menu bar.
 
-Ojos restores saved resolutions and any saved display order at launch, on
-wake and when those displays reconnect. After rearranging in System Settings,
-choose **Save Current** to keep the new order. You can turn off **Restore
-automatically** for each setup.
+Ojos restores saved resolutions and any saved display order and alignment at
+launch, on wake and when those displays reconnect. After rearranging in
+System Settings, choose **Save Current** to keep the new positions. You can
+turn off **Restore automatically** for each setup.
 With the window closed, brief notices offer **Save** for a new setup or
 **Undo** after a restore.
 
 ### Change a setup
 
 - In **Right now**, drag a display past another and release to move it on
-  your Mac and save the order. Or right-click a display and choose a move.
+  your Mac and save the order and alignment. Or right-click a display and choose a move.
   Ojos keeps the main display and the alignment across the row or column.
+  A one-point difference in alignment counts as a match.
   Mirrored displays and mixed layouts can’t be reordered here.
 - Older setups keep managing resolutions only until you move a display or
   choose **Save Current**. New setups also remember the order when you

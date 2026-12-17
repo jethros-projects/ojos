@@ -25,6 +25,7 @@ private final class Screens: DisplayController {
     var refuse = false
     var ignore = false
     var onApply: (() throws -> Void)?
+    var afterApply: (() -> Void)?
     var event: (@MainActor (Bool) -> Void)?
 
     func read() -> [Display] { displays }
@@ -41,6 +42,7 @@ private final class Screens: DisplayController {
             displays[i].mode = target.mode
             if let origin = target.origin { displays[i].origin = origin }
         }
+        afterApply?()
     }
 }
 
@@ -98,7 +100,7 @@ struct SetupTests {
         let restarted = start()
         #expect(screens.changes.count == 2)
         #expect(screens.displays[0].mode == large)
-        #expect(screens.displays[0].origin == DisplayOrigin(x: -2880, y: -250))
+        #expect(screens.displays[0].origin == DisplayOrigin(x: -2880, y: -100))
         restarted.undoLastChange()
         #expect(screens.displays == [positioned(lg, 1512, -250), primary])
         let current = try #require(restarted.current)
@@ -122,8 +124,63 @@ struct SetupTests {
         screens.displays = [positioned(lg, -2560, 60), primary]
         model.refresh()
         #expect(screens.changes.count == 1)
-        #expect(screens.displays == [positioned(lg, 1512, 60), primary])
+        #expect(screens.displays == [positioned(lg, 1512, 20), primary])
         #expect(model.notice?.action == .undo)
+    }
+
+    @Test func heightDriftCanBeRestoredUndoneOrSaved() throws {
+        let primary = positioned(laptop, 0, 0)
+        let saved = positioned(lg, 1512, -151)
+        let edited = positioned(lg, 1512, -79)
+        screens.displays = [saved, primary]
+        let model = start()
+        model.saveCurrent()
+        screens.displays[0] = edited
+        model.refresh()
+        let setup = try #require(model.current)
+        #expect(model.state(of: setup) == .changed)
+        #expect(setup.arrangementDifference(from: try #require(model.live)) == "The vertical alignment has changed.")
+        #expect(screens.changes.isEmpty)
+        model.restore()
+        #expect(screens.displays == [saved, primary])
+        #expect(model.state(of: setup) == .match)
+        model.undoLastChange()
+        #expect(screens.displays == [edited, primary])
+        model.saveCurrent()
+        #expect(model.saved(desk)?[lg.id]?.origin == edited.origin)
+        screens.displays[0] = saved
+        model.refresh(wake: true)
+        #expect(screens.displays == [edited, primary])
+        screens.displays[0] = saved
+        model.refresh()
+        model.move(lg.id, to: 0, in: try #require(model.live))
+        #expect(screens.displays[0] == positioned(lg, -2560, -151))
+        #expect(model.saved(desk)?[lg.id]?.origin == screens.displays[0].origin)
+    }
+
+    @Test func stackRestoresHorizontalAlignmentAndToleratesOnePointOfRounding() throws {
+        let primary = positioned(laptop, 0, 0)
+        screens.displays = [positioned(lg, -100, -1440), primary]
+        let model = start()
+        model.saveCurrent()
+        screens.displays[0] = positioned(lg, -70, -1440)
+        model.refresh()
+        let setup = try #require(model.current)
+        #expect(setup.arrangementDifference(from: try #require(model.live)) == "The horizontal alignment has changed.")
+        screens.afterApply = { [weak screens] in screens?.displays[0].origin = DisplayOrigin(x: -99, y: -1440) }
+        model.restore()
+        screens.afterApply = nil
+        #expect(screens.changes.first?.first?.origin == DisplayOrigin(x: -100, y: -1440))
+        #expect(model.notice?.action == .undo)
+        for x: Int32 in [-100, -99, -101] {
+            screens.displays[0] = positioned(lg, x, -1440)
+            model.refresh(wake: true)
+            #expect(model.state(of: setup) == .match)
+        }
+        #expect(screens.changes.count == 1)
+        screens.displays[0] = positioned(lg, -98, -1440)
+        model.refresh()
+        #expect(model.state(of: setup) == .changed)
     }
 
     @Test func shrinkingAHighDisplayKeepsItsSavedOrderWithoutForcingALiveOrigin() throws {
@@ -151,7 +208,7 @@ struct SetupTests {
         model.refresh()
         #expect(screens.displays[0].mode == normal)
         #expect(screens.changes.count == 3)
-        #expect(screens.changes.last?.first?.origin == nil)
+        #expect(screens.changes.last?.first?.origin == DisplayOrigin(x: 1512, y: -1439))
         #expect(model.saved(desk)?.order == order)
     }
 
