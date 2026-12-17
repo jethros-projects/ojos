@@ -126,6 +126,50 @@ struct SetupTests {
         #expect(model.notice?.action == .undo)
     }
 
+    @Test func shrinkingAHighDisplayKeepsItsSavedOrderWithoutForcingALiveOrigin() throws {
+        let primary = positioned(laptop, 0, 0)
+        var high = positioned(lg, 1512, -1500)
+        high.mode = large
+        screens.displays = [high, primary]
+        let model = start()
+        model.saveCurrent()
+        let order = try #require(model.current?.order)
+        model.pick(normal, display: lg.id, in: desk)
+        #expect(screens.changes.count == 1)
+        #expect(screens.changes.first?.first?.origin == nil)
+        #expect(screens.displays[0].mode == normal)
+        #expect(model.saved(desk)?[lg.id]?.mode == normal)
+        #expect(model.saved(desk)?.order == order)
+        model.undoLastChange()
+        #expect(screens.displays == [high, primary])
+        screens.displays = [primary]
+        model.refresh()
+        model.pick(normal, display: lg.id, in: desk)
+        #expect(model.saved(desk)?.order == order)
+        #expect(screens.changes.count == 2)
+        screens.displays = [high, primary]
+        model.refresh()
+        #expect(screens.displays[0].mode == normal)
+        #expect(screens.changes.count == 3)
+        #expect(screens.changes.last?.first?.origin == nil)
+        #expect(model.saved(desk)?.order == order)
+    }
+
+    @Test func movingAStackWithDifferentSavedWidthsPreservesLiveAlignment() throws {
+        let primary = positioned(laptop, 0, 0)
+        screens.displays = [positioned(lg, -100, -1440), primary]
+        let model = start()
+        model.saveCurrent()
+        screens.displays[0].mode = large
+        screens.displays[0].origin = DisplayOrigin(x: -2700, y: -1620)
+        model.refresh()
+        model.move(lg.id, to: 1, in: try #require(model.live))
+        #expect(screens.displays[0].origin == DisplayOrigin(x: -2700, y: 982))
+        #expect(screens.displays[0].mode == large)
+        #expect(model.saved(desk)?[lg.id]?.mode == normal)
+        #expect(model.saved(desk)?.order?.ids == [laptop.id, lg.id])
+    }
+
     @Test func oldSetupAndLegacyImportNeverInventAnOrder() throws {
         let model = start()
         model.saveCurrent()

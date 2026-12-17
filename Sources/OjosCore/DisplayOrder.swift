@@ -47,29 +47,47 @@ extension Setup {
         return nil
     }
 
-    func arranged(_ order: DisplayOrder) throws -> Setup {
+    func arranged(_ order: DisplayOrder, fittingSavedModes: Bool = false) throws -> Setup {
         guard Set(order.ids) == id, order.ids.count == displays.count,
-              let main = displays.first(where: \.main), let anchor = main.origin,
-              let index = order.ids.firstIndex(of: main.id) else {
+              let main = displays.firstIndex(where: \.main), let anchor = displays[main].origin,
+              let index = order.ids.firstIndex(of: displays[main].id) else {
             throw OjosError("The display arrangement changed. Try again.")
         }
         var result = self
-        let offsets = order.ids.compactMap { self[$0] }.map { order.vertical ? $0.mode.height : $0.mode.width }
-        guard offsets.allSatisfy({ $0 > 0 && $0 <= Int32.max }) else { throw OjosError("Invalid display size.") }
-        var offset = -offsets.prefix(index).reduce(0, +)
-        for (id, size) in zip(order.ids, offsets) {
-            guard let i = displays.firstIndex(where: { $0.id == id }), let old = displays[i].origin,
-                  let x = Int32(exactly: order.vertical ? Int(old.x) - Int(anchor.x) : offset),
-                  let y = Int32(exactly: order.vertical ? offset : Int(old.y) - Int(anchor.y)) else {
-                throw OjosError("This display arrangement can’t be moved.")
+        result.displays[main].origin = DisplayOrigin(x: 0, y: 0)
+        for step in [-1, 1] {
+            var previous = index
+            while order.ids.indices.contains(previous + step) {
+                let next = previous + step
+                guard let neighbour = result[order.ids[previous]]?.frame,
+                      let i = displays.firstIndex(where: { $0.id == order.ids[next] }),
+                      let frame = displays[i].frame else {
+                    throw OjosError("The display arrangement changed. Try again.")
+                }
+                let x: CGFloat, y: CGFloat
+                if order.vertical {
+                    x = aligned(frame.minX - CGFloat(anchor.x), size: frame.width, beside: neighbour.minX...neighbour.maxX)
+                    y = step > 0 ? neighbour.maxY : neighbour.minY - frame.height
+                } else {
+                    x = step > 0 ? neighbour.maxX : neighbour.minX - frame.width
+                    y = aligned(frame.minY - CGFloat(anchor.y), size: frame.height, beside: neighbour.minY...neighbour.maxY)
+                }
+                guard let x = Int32(exactly: x), let y = Int32(exactly: y) else {
+                    throw OjosError("This display arrangement can’t be moved.")
+                }
+                result.displays[i].origin = DisplayOrigin(x: x, y: y)
+                previous = next
             }
-            result.displays[i].origin = DisplayOrigin(x: x, y: y)
-            offset += size
         }
         guard result.order == order else {
             throw OjosError("These displays wouldn’t touch. Adjust their alignment in System Settings first.")
         }
         return result
+
+        func aligned(_ offset: CGFloat, size: CGFloat, beside edge: ClosedRange<CGFloat>) -> CGFloat {
+            guard fittingSavedModes else { return offset }
+            return min(max(offset, edge.lowerBound - size + 1), edge.upperBound - 1)
+        }
     }
 
     package func orderDiffers(from live: Setup) -> Bool {
@@ -85,20 +103,21 @@ extension Setup {
     }
 
     func applying(_ modes: [Display], order: DisplayOrder?, alignment: Setup? = nil) throws -> [Display] {
-        guard let order else {
-            return modes.map { screen in
-                var target = screen
-                target.origin = nil
-                return target
+        if let order {
+            var target = self
+            for i in target.displays.indices {
+                let id = target.displays[i].id
+                if let change = modes.first(where: { $0.id == id }) { target.displays[i].mode = change.mode }
+                if let alignment { target.displays[i].origin = alignment[id]?.origin }
             }
+            if modes.isEmpty { return try target.arranged(order).displays }
+            if let arranged = try? target.arranged(order) { return arranged.displays }
         }
-        var target = self
-        for i in target.displays.indices {
-            let id = target.displays[i].id
-            if let change = modes.first(where: { $0.id == id }) { target.displays[i].mode = change.mode }
-            if let alignment { target.displays[i].origin = alignment[id]?.origin }
+        return modes.map { screen in
+            var target = screen
+            target.origin = nil
+            return target
         }
-        return try target.arranged(order).displays
     }
 
     mutating func clearOrigins() {

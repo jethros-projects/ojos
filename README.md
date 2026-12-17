@@ -65,8 +65,10 @@ read your previous login setting.
 3. Connect or disconnect a monitor and save the new combination. Close the
    window when you’re done. Ojos stays in the menu bar.
 
-Ojos restores saved resolutions at launch, on wake and when those displays
-reconnect. You can turn off **Restore automatically** for each setup.
+Ojos restores saved resolutions and any saved display order at launch, on
+wake and when those displays reconnect. After rearranging in System Settings,
+choose **Save Current** to keep the new order. You can turn off **Restore
+automatically** for each setup.
 With the window closed, brief notices offer **Save** for a new setup or
 **Undo** after a restore.
 
