@@ -69,7 +69,7 @@ package final class SetupModel {
         guard library[setup.id] != nil else { return .new }
         if setup.unavailable != nil { return .problem }
         guard let live, setup.id == live.id else { return .away }
-        return setup.differences(from: live).isEmpty ? .match : .changed
+        return setup.differences(from: live).isEmpty && !setup.orderDiffers(from: live) ? .match : .changed
     }
 
     private func schedule(wake: Bool) {
@@ -108,7 +108,7 @@ package final class SetupModel {
         }
         let connected = next.id != lastDisplayIDs
         lastDisplayIDs = next.id
-        if connected || wake || live?.differences(from: next).isEmpty == false {
+        if connected || wake || live?.differences(from: next).isEmpty == false || live?.sameGeometry(as: next) == false {
             undo = nil
             notice = nil
         }
@@ -157,23 +157,53 @@ package final class SetupModel {
 
     private func verify(_ expected: Setup) throws {
         let actual = try snapshot()
-        guard actual.id == expected.id, expected.differences(from: actual).isEmpty else {
+        guard expected.sameGeometry(as: actual), expected.differences(from: actual).isEmpty else {
             schedule(wake: false)
             throw OjosError("The displays changed. Try again once they’ve settled.")
         }
     }
 
-    private func change(_ changes: [Display], on live: Setup) throws {
-        guard !changes.isEmpty else { return }
+    @discardableResult
+    private func change(_ changes: [Display], on live: Setup) throws -> [Display] {
+        guard !changes.isEmpty else { return [] }
+        let revert = changes.compactMap { target -> Display? in
+            guard var original = live[target.id] else { return nil }
+            if target.origin == nil { original.origin = nil }
+            return original
+        }
         try controller.apply(changes, to: live.id)
         let after = try snapshot()
         guard after.id == live.id, changes.allSatisfy({ target in
-            after[target.id].map { target.mode.matches($0.mode) } == true
+            guard let actual = after[target.id], target.mode.matches(actual.mode) else { return false }
+            return target.origin == nil || (target.origin == actual.origin && target.main == actual.main)
         }) else {
             schedule(wake: false)
-            throw OjosError("macOS didn’t confirm the requested resolution.")
+            if changes.contains(where: { $0.origin != nil }), live.id == after.id, after != live,
+               after.displays.allSatisfy({ $0.origin != nil && $0.main == live[$0.id]?.main }) {
+                try controller.apply(revert, to: live.id)
+            }
+            throw OjosError("macOS didn’t confirm the requested display settings.")
         }
         self.live = after
+        return revert
+    }
+
+    private func applyAndSave(_ setup: Setup, changes: [Display]) throws {
+        let before = library
+        var revert: [Display] = []
+        if let live, live.id == setup.id {
+            try verify(live)
+            revert = try change(changes, on: live)
+        }
+        var updated = library
+        updated[setup.id] = setup
+        do {
+            try persist(updated)
+        } catch {
+            if let live, !revert.isEmpty { try change(revert, on: live) }
+            throw error
+        }
+        undo = Undo(library: before, changes: revert)
     }
 
     package func pick(_ mode: Mode, display: Display.ID, in id: Setup.ID) {
@@ -181,29 +211,31 @@ package final class SetupModel {
             guard var setup = library[id] ?? (live?.id == id ? live : nil),
                   let index = setup.displays.firstIndex(where: { $0.id == display }),
                   setup.displays[index].choices.contains(mode) else { return }
-            let before = library
+            if library[id] == nil { setup.clearOrigins() }
+            let order = setup.order
             setup.displays[index].mode = mode
+            if let order { setup = try setup.arranged(order) }
             let target = setup.displays[index]
-            var revert: [Display] = []
-            if let live, live.id == id, let actual = live[display] {
-                try verify(live)
-                if !mode.matches(actual.mode) {
-                    try change([target], on: live)
-                    revert = [actual]
-                }
+            var changes: [Display] = []
+            if let live, live.id == id, let actual = live[display], !mode.matches(actual.mode) {
+                changes = try live.applying([target], order: order == nil ? nil : live.order)
             }
-            guard setup != library[id] || !revert.isEmpty else { return }
-            var updated = library
-            updated[id] = setup
-            do {
-                try persist(updated)
-            } catch {
-                if let live, !revert.isEmpty { try change(revert, on: live) }
-                throw error
-            }
-            undo = Undo(library: before, changes: revert)
+            guard setup != library[id] || !changes.isEmpty else { return }
+            try applyAndSave(setup, changes: changes)
             notice = Notice(live?.id == id ? "\(target.shortName) set to \(mode.resolution) and saved"
                 : "Saved for the next time \(name(of: setup)) connects")
+        }
+    }
+
+    package func move(_ display: Display.ID, to index: Int, in expected: Setup) {
+        perform {
+            guard let live, live == expected, let order = live.order?.moving(display, to: index) else { return }
+            let arranged = try live.arranged(order)
+            var saved = library[live.id] ?? live
+            for i in saved.displays.indices { saved.displays[i].origin = arranged[saved.displays[i].id]?.origin }
+            saved = try saved.arranged(order)
+            try applyAndSave(saved, changes: arranged.displays)
+            notice = Notice("Display order changed and saved")
         }
     }
 
@@ -220,11 +252,14 @@ package final class SetupModel {
     package func restore() {
         perform {
             guard let live, let saved = library[live.id] else { return }
-            let changes = saved.differences(from: live).filter { $0.offered != nil }
-            guard !changes.isEmpty else { return }
+            let modes = saved.differences(from: live).filter { $0.offered != nil }
+            guard !modes.isEmpty || saved.orderDiffers(from: live) else { return }
+            let order = live.order == nil ? nil : saved.order
+            let alignment = order?.vertical == live.order?.vertical ? nil : saved
+            let changes = try live.applying(modes, order: order, alignment: alignment)
             try verify(live)
-            try change(changes, on: live)
-            undo = Undo(library: library, changes: changes.compactMap { live[$0.id] })
+            let revert = try change(changes, on: live)
+            undo = Undo(library: library, changes: revert)
             notice = Notice(saved.unavailable == nil ? "Restored your \(name(of: saved)) setup" : "Some saved resolutions aren’t available.")
         }
     }

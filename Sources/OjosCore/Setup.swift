@@ -62,9 +62,11 @@ package struct Display: Codable, Identifiable, Equatable {
     package var mode: Mode
     package let choices: [Mode]
     package let defaultMode: Mode?
+    package var origin: DisplayOrigin?
 
     package init(name: String, builtIn: Bool, main: Bool, vendor: UInt32, model: UInt32, serial: UInt32,
-                 mode: Mode, choices: [Mode], defaultMode: Mode? = nil, macName: String? = nil) {
+                 mode: Mode, choices: [Mode], defaultMode: Mode? = nil, macName: String? = nil,
+                 origin: DisplayOrigin? = nil) {
         self.name = name
         self.macName = macName
         self.builtIn = builtIn
@@ -75,6 +77,7 @@ package struct Display: Codable, Identifiable, Equatable {
         self.mode = mode
         self.choices = choices
         self.defaultMode = defaultMode
+        self.origin = origin
     }
 
     package static func identity(builtIn: Bool, vendor: UInt32, model: UInt32, serial: UInt32) -> String {
@@ -141,8 +144,9 @@ package struct Setup: Codable, Identifiable, Equatable {
         var result = live
         result.automatic = automatic
         for i in result.displays.indices {
-            if let wanted = self[result.displays[i].id]?.mode {
-                result.displays[i].mode = wanted
+            if let wanted = self[result.displays[i].id] {
+                result.displays[i].mode = wanted.mode
+                result.displays[i].origin = wanted.origin
             }
         }
         return result

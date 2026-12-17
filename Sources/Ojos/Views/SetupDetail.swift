@@ -50,9 +50,8 @@ struct SetupDetail: View {
                         .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 13))
                         .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(tint.opacity(0.32), lineWidth: 0.5))
                     }
-                    DisplayMap(setup: setup, live: connected ? model.live : nil, palette: palette)
+                    DisplayMap(setup: setup, live: connected ? model.live : nil, palette: palette, move: model.move)
                         .padding(.horizontal, 12)
-                        .frame(height: 154)
                         .background(palette.map, in: RoundedRectangle(cornerRadius: 14))
                     VStack(alignment: .leading, spacing: 6) {
                         Text(state == .new ? "Resolutions right now" : "Saved resolutions")
@@ -116,6 +115,9 @@ struct SetupDetail: View {
                 Text("Save it, and these resolutions come back every time these displays connect.").font(.callout)
             } else if let live = model.live {
                 Text("Your displays have changed since you saved this setup").bold()
+                if setup.orderDiffers(from: live) {
+                    Text("The displays are in a different order.").font(.callout)
+                }
                 ForEach(setup.differences(from: live)) { display in
                     if let actual = live[display.id] {
                         let sameSize = actual.mode.resolution == display.mode.resolution
@@ -191,60 +193,5 @@ private struct ResolutionGroup: GroupBoxStyle {
             .frame(maxWidth: .infinity)
             .background(palette.cell, in: shape)
             .overlay(shape.strokeBorder(palette.line, lineWidth: 0.5))
-    }
-}
-
-private struct DisplayMap: View {
-    let setup: Setup
-    let live: Setup?
-    let palette: SetupPalette
-    private var screens: [Display] { (live ?? setup).displays }
-    private var caption: String { live == nil ? "As saved" : "Right now" }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(caption).font(.caption.bold()).foregroundStyle(.secondary)
-            GeometryReader { bounds in
-                let width = screens.reduce(0.0) { $0 + CGFloat($1.mode.width) }
-                let height = screens.map { CGFloat($0.mode.height) }.max() ?? 1
-                let gap = min(16, bounds.size.width / CGFloat(screens.count * 4))
-                let available = bounds.size.width * 0.9 - gap * CGFloat(screens.count - 1)
-                let scale = min(available / width, 92 / height)
-                HStack(alignment: .bottom, spacing: gap) {
-                    ForEach(screens) { screen in
-                        let w = CGFloat(screen.mode.width) * scale
-                        VStack(spacing: 7) {
-                            diagram(screen, width: w)
-                                .frame(width: w, height: CGFloat(screen.mode.height) * scale)
-                            Text(screen.shortName).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        .frame(width: w)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .frame(height: 114)
-        }
-        .font(.caption)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(caption + ": " + screens.map { "\($0.name) at \($0.mode.resolution)" }.joined(separator: ", "))
-    }
-
-    private func diagram(_ display: Display, width: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 7)
-        let changed = setup[display.id]?.mode.matches(display.mode) == false
-        return ZStack {
-            if live == nil {
-                shape.strokeBorder(.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [4]))
-            } else {
-                shape.fill(palette.display)
-                    .overlay(shape.stroke(changed ? .orange : palette.bezel, lineWidth: 2.5))
-                    .shadow(color: .black.opacity(0.2), radius: 7, y: 5)
-            }
-            Text(width < 64 ? "\(display.mode.width)" : display.mode.resolution)
-                .bold().lineLimit(1).minimumScaleFactor(0.6)
-                .foregroundStyle(live == nil ? Color.secondary : .white)
-                .shadow(color: live == nil ? .clear : .black.opacity(0.35), radius: 1, y: 1)
-        }
     }
 }

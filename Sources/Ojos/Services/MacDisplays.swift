@@ -28,7 +28,9 @@ final class MacDisplays: DisplayController {
     }
 
     func read() throws -> [Display] {
-        try active().map { id in
+        let ids = try active()
+        let canArrange = ids.count > 1 && ids.allSatisfy { CGDisplayIsInMirrorSet($0) == 0 }
+        return try ids.map { id in
             guard let current = CGDisplayCopyDisplayMode(id) else {
                 throw OjosError("Waiting for macOS to report the current resolution.")
             }
@@ -42,9 +44,12 @@ final class MacDisplays: DisplayController {
             let modes = rawModes(id)
             let choices = Set((modes + [current]).map(Mode.init)).sorted(by: Mode.preferred)
             let standard = modes.first { $0.ioFlags & UInt32(kDisplayModeDefaultFlag) != 0 }
+            let point = CGDisplayBounds(id).origin
+            let origin = canArrange ? DisplayOrigin(x: Int32(point.x), y: Int32(point.y)) : nil
             return Display(name: screen?.localizedName ?? fallback, builtIn: builtIn, main: CGDisplayIsMain(id) != 0,
                            vendor: vendor, model: model, serial: CGDisplaySerialNumber(id), mode: Mode(current),
-                           choices: choices, defaultMode: standard.map(Mode.init), macName: builtIn ? macName : nil)
+                           choices: choices, defaultMode: standard.map(Mode.init), macName: builtIn ? macName : nil,
+                           origin: origin)
         }.sorted { lhs, rhs in
             if lhs.builtIn != rhs.builtIn { return !lhs.builtIn }
             return lhs.id < rhs.id
@@ -61,23 +66,39 @@ final class MacDisplays: DisplayController {
         guard pairs.count == setup.count, Set(pairs.map(\.0)) == setup else {
             throw OjosError("The connected displays changed. Try again.")
         }
-        let requests = try changes.map { target in
+        let requests = try changes.map { target -> (CGDirectDisplayID, CGDisplayMode?, DisplayOrigin?) in
             guard let id = pairs.first(where: { $0.0 == target.id })?.1,
-                  let mode = rawModes(id).first(where: { target.mode.matches(Mode($0)) }) else {
+                  let current = CGDisplayCopyDisplayMode(id) else {
+                throw OjosError("The connected displays changed. Try again.")
+            }
+            if target.origin != nil {
+                guard CGDisplayIsInMirrorSet(id) == 0, target.main == (CGDisplayIsMain(id) != 0) else {
+                    throw OjosError("The display arrangement changed. Try again.")
+                }
+            }
+            if target.mode.matches(Mode(current)) { return (id, nil, target.origin) }
+            guard let mode = rawModes(id).first(where: { target.mode.matches(Mode($0)) }) else {
                 throw OjosError("\(target.name) no longer offers \(target.mode.resolution).")
             }
-            return (id, mode)
+            return (id, mode, target.origin)
         }
         var config: CGDisplayConfigRef?
         let start = CGBeginDisplayConfiguration(&config)
         guard start == .success, let config else {
             throw OjosError("Couldn’t start display configuration (\(start.rawValue)).")
         }
-        for (id, mode) in requests {
+        for case let (id, mode?, _) in requests {
             let result = CGConfigureDisplayWithDisplayMode(config, id, mode, nil)
             guard result == .success else {
                 CGCancelDisplayConfiguration(config)
                 throw OjosError("Couldn’t set the resolution (\(result.rawValue)).")
+            }
+        }
+        for case let (id, _, origin?) in requests where CGDisplayIsMain(id) == 0 {
+            let result = CGConfigureDisplayOrigin(config, id, origin.x, origin.y)
+            guard result == .success else {
+                CGCancelDisplayConfiguration(config)
+                throw OjosError("Couldn’t move the display (\(result.rawValue)).")
             }
         }
         let result = CGCompleteDisplayConfiguration(config, .permanently)

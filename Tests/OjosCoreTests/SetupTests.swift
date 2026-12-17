@@ -39,6 +39,7 @@ private final class Screens: DisplayController {
             let i = try #require(displays.firstIndex { $0.id == target.id })
             #expect(displays[i].choices.contains(target.mode))
             displays[i].mode = target.mode
+            if let origin = target.origin { displays[i].origin = origin }
         }
     }
 }
@@ -61,6 +62,138 @@ struct SetupTests {
     private let sandbox = Sandbox()
     private let screens = Screens()
     private func start() -> SetupModel { SetupModel(controller: screens, config: sandbox.root) }
+
+    private func positioned(_ display: Display, _ x: Int32, _ y: Int32) -> Display {
+        var screen = display
+        screen.origin = DisplayOrigin(x: x, y: y)
+        return screen
+    }
+
+    @Test func movePreservesTheMainDisplayAndVerticalOffsetAndUndoes() throws {
+        let right = positioned(lg, 1512, -280)
+        let primary = positioned(laptop, 0, 0)
+        screens.displays = [right, primary]
+        let model = start()
+        let live = try #require(model.live)
+        #expect(live.order?.ids == [laptop.id, lg.id])
+        model.move(laptop.id, to: 1, in: live)
+        #expect(screens.changes.count == 1)
+        #expect(screens.displays == [positioned(lg, -2560, -280), primary])
+        #expect(model.saved(desk)?.order?.ids == [lg.id, laptop.id])
+        #expect(model.live?.order == model.saved(desk)?.order)
+        model.undoLastChange()
+        #expect(screens.displays == [right, primary])
+        #expect(model.saved(desk) == nil)
+    }
+
+    @Test func restoreAndResizeUseTheNewWidthInOneTransaction() throws {
+        let primary = positioned(laptop, 0, 0)
+        screens.displays = [positioned(lg, -2560, -100), primary]
+        let model = start()
+        model.saveCurrent()
+        model.pick(large, display: lg.id, in: desk)
+        #expect(screens.displays[0].origin == DisplayOrigin(x: -2880, y: -100))
+        #expect(model.saved(desk)?.order?.ids == [lg.id, laptop.id])
+        screens.displays = [positioned(lg, 1512, -250), primary]
+        let restarted = start()
+        #expect(screens.changes.count == 2)
+        #expect(screens.displays[0].mode == large)
+        #expect(screens.displays[0].origin == DisplayOrigin(x: -2880, y: -250))
+        restarted.undoLastChange()
+        #expect(screens.displays == [positioned(lg, 1512, -250), primary])
+        let current = try #require(restarted.current)
+        #expect(restarted.state(of: current) == .changed)
+        restarted.saveCurrent()
+        #expect(restarted.saved(desk)?.order?.ids == [laptop.id, lg.id])
+    }
+
+    @Test func orderDriftRestoresOnReconnectButNotWhileEditingInSystemSettings() throws {
+        let primary = positioned(laptop, 0, 0)
+        screens.displays = [positioned(lg, 1512, 20), primary]
+        let model = start()
+        model.saveCurrent()
+        screens.displays[0].origin = DisplayOrigin(x: -2560, y: 60)
+        model.refresh()
+        #expect(model.state(of: try #require(model.current)) == .changed)
+        #expect(!model.canUndo)
+        #expect(screens.changes.isEmpty)
+        screens.displays = [primary]
+        model.refresh()
+        screens.displays = [positioned(lg, -2560, 60), primary]
+        model.refresh()
+        #expect(screens.changes.count == 1)
+        #expect(screens.displays == [positioned(lg, 1512, 60), primary])
+        #expect(model.notice?.action == .undo)
+    }
+
+    @Test func oldSetupAndLegacyImportNeverInventAnOrder() throws {
+        let model = start()
+        model.saveCurrent()
+        let original = try Data(contentsOf: model.file)
+        #expect(!String(decoding: original, as: UTF8.self).contains("\"origin\""))
+        screens.displays = [positioned(lg, -2560, -50), positioned(laptop, 0, 0)]
+        let next = start()
+        #expect(try Data(contentsOf: model.file) == original)
+        #expect(next.saved(desk)?.order == nil)
+        next.pick(wide, display: laptop.id, in: desk)
+        #expect(next.saved(desk)?.order == nil)
+        #expect(screens.changes.count == 1)
+        #expect(screens.changes[0].allSatisfy { $0.origin == nil })
+        let other = Sandbox()
+        try other.write(fixture(), at: "ojos/automations.json")
+        let imported = SetupModel(controller: screens, config: other.root)
+        #expect(imported.saved(desk)?.order == nil)
+        #expect(screens.changes.flatMap { $0 }.allSatisfy { $0.origin == nil })
+    }
+
+    @Test func verticalAndThreeDisplayMovesKeepThePrimaryAnchored() throws {
+        let primary = positioned(laptop, 0, 0)
+        screens.displays = [positioned(lg, -200, -1440), primary, positioned(dell, 160, 982)]
+        let model = start()
+        let live = try #require(model.live)
+        #expect(live.order?.vertical == true)
+        model.move(lg.id, to: 2, in: live)
+        #expect(screens.displays == [positioned(lg, -200, 2422), primary, positioned(dell, 160, 982)])
+        model.undoLastChange()
+        #expect(screens.displays == live.displays)
+        screens.displays = [positioned(lg, -2560, 100), primary, positioned(dell, 1512, -50)]
+        model.refresh()
+        model.move(dell.id, to: 0, in: try #require(model.live))
+        #expect(screens.displays == [positioned(lg, -2560, 100), primary, positioned(dell, -5120, -50)])
+    }
+
+    @Test func staleMovesAndUnconfirmedMovesNeverSave() throws {
+        screens.displays = [positioned(lg, 1512, 0), positioned(laptop, 0, 0)]
+        let model = start()
+        let live = try #require(model.live)
+        screens.ignore = true
+        model.move(lg.id, to: 0, in: live)
+        #expect(model.saved(desk) == nil)
+        #expect(model.notice?.action == .dismiss)
+        let next = start()
+        screens.ignore = false
+        screens.displays[0].origin = DisplayOrigin(x: 1512, y: 50)
+        next.move(lg.id, to: 0, in: live)
+        #expect(screens.changes.isEmpty)
+        #expect(next.notice?.action == .dismiss)
+        #expect(next.saved(desk) == nil)
+    }
+
+    @Test func moveRollsBackOnWriteFailureAndRejectsNonlinearMaps() throws {
+        let primary = positioned(laptop, 0, 0)
+        screens.displays = [positioned(lg, 1512, -90), primary]
+        let model = start()
+        model.saveCurrent()
+        let before = try #require(model.live)
+        screens.onApply = { try Data("changed".utf8).write(to: model.file) }
+        model.move(lg.id, to: 0, in: before)
+        screens.onApply = nil
+        #expect(model.fileError != nil)
+        #expect(screens.displays == before.displays)
+        #expect(screens.changes.count == 2)
+        #expect(Setup(displays: [primary, positioned(lg, 1512, 0), positioned(dell, 0, -1440)]).order == nil)
+        #expect(Setup(displays: [primary, lg]).order == nil)
+    }
 
     @Test func pickSavesTheWholeSetupAndUndoRestoresBoth() throws {
         let model = start()
