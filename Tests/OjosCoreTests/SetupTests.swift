@@ -447,6 +447,21 @@ struct SetupTests {
         #expect(display.choices == alternates + expected)
     }
 
+    @Test func lowResolutionTwinDoesNotHideOrMislabelTheHiDPIDefault() {
+        let standard = mode(1920, 1080)
+        let low = mode(1920, 1080, scale: 1)
+        for saved in [low, normal] {
+            let display = Display(name: "4K", builtIn: false, main: true, vendor: 1, model: 1, serial: 1,
+                                  mode: saved, choices: [normal, standard, low], defaultMode: standard)
+            let options = display.pickerModes(current: low)
+            #expect(options == [normal, standard, low])
+            #expect(display.pickerTitle(for: low) == "1920 × 1080 (1×)")
+            #expect(display.pickerTitle(for: standard) == "1920 × 1080 (Default)")
+            #expect(display.offered == saved)
+            if saved == low { #expect(display.pickerModes(current: nil) == options) }
+        }
+    }
+
     @Test func pickerPinsExceptionsAndPreservesTheCurrentRate() {
         let current = mode(1280, 800, hz: 100, scale: 1)
         let saved = mode(960, 600, hz: 60)

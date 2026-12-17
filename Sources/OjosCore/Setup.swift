@@ -37,6 +37,10 @@ package struct Mode: Codable, Hashable {
 
     package var resolution: String { "\(width) × \(height)" }
 
+    fileprivate func sameSizeAndScale(as other: Mode) -> Bool {
+        width == other.width && height == other.height && requireHiDPI == other.requireHiDPI
+    }
+
     package var title: String {
         var text = resolution
         if let refreshRate, refreshRate > 0 {
@@ -97,10 +101,23 @@ package struct Display: Codable, Identifiable, Equatable {
         }.sorted(by: Mode.preferred)
         let center = resolutions.firstIndex { $0.resolution == reference.resolution } ?? 0
         let start = max(0, min(center - 2, resolutions.count - 5))
-        var result = Dictionary(uniqueKeysWithValues: resolutions.dropFirst(start).prefix(5).map { ($0.resolution, $0) })
-        if let current { result[current.resolution] = current }
-        if let offered { result[offered.resolution] = offered }
-        return result.values.sorted(by: Mode.preferred)
+        var result = Array(resolutions.dropFirst(start).prefix(5))
+        for pinned in [current, offered].compactMap({ $0 }) {
+            result.removeAll { $0.sameSizeAndScale(as: pinned) }
+            result.append(pinned)
+        }
+        return result.sorted(by: Mode.preferred)
+    }
+
+    package func pickerTitle(for choice: Mode) -> String {
+        var title = choice.resolution
+        if choice.requireHiDPI == false, choices.contains(where: {
+            $0.width == choice.width && $0.height == choice.height && $0.requireHiDPI == true
+        }) {
+            title += " (1×)"
+        }
+        if let defaultMode, choice.sameSizeAndScale(as: defaultMode) { title += " (Default)" }
+        return title
     }
 }
 

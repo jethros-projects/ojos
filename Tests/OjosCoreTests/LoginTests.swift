@@ -142,6 +142,24 @@ struct LoginTests {
         #expect(service.attempts == 2)
     }
 
+    @Test func returningFromVersionOneRespectsOptOutUntilExplicitlyReenabled() throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let login = LoginItem(service: diskService(), home: sandbox.root, defaults: defaults)
+        login.configure(enabled: false)
+        let old = try PropertyListSerialization.data(fromPropertyList: [
+            "Label": "com.jethrosprojects.ojos", "RunAtLoad": true,
+            "ProgramArguments": ["/usr/bin/open", "/Applications/Ojos.app"]
+        ], format: .xml, options: 0)
+        let file = try sandbox.write(old, at: agent)
+        let back = LoginItem(service: diskService(), home: sandbox.root, defaults: defaults)
+        #expect(back.status == .off)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        back.configure(enabled: true)
+        #expect(back.status == .enabled)
+        #expect(FileManager.default.fileExists(atPath: sandbox.root.appending(path: currentAgent).path))
+    }
+
     @Test func invalidAgentRemainsAndBlocksDuplicateRegistration() throws {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }

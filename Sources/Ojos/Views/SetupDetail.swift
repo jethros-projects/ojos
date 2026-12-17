@@ -174,8 +174,7 @@ struct SetupDetail: View {
                 Text("\(display.mode.title) (unavailable)").tag(display.mode).disabled(true)
             }
             ForEach(display.pickerModes(current: current), id: \.self) { choice in
-                let standard = choice.resolution == display.defaultMode?.resolution
-                Text(choice.resolution + (standard ? " (Default)" : "")).tag(choice)
+                Text(display.pickerTitle(for: choice)).tag(choice)
             }
         }
         .pickerStyle(.menu)
