@@ -6,6 +6,7 @@ struct DisplayMap: View {
     let live: Setup?
     let palette: SetupPalette
     let move: (Display.ID, Int, Setup) -> Void
+    let align: (Display.ID, Int, Setup) -> Void
     @GestureState private var drag: (id: Display.ID, offset: CGSize)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -18,19 +19,20 @@ struct DisplayMap: View {
             HStack {
                 Text(caption).fontWeight(.bold)
                 Spacer()
-                if live?.order != nil { Text("Drag displays to reorder") }
+                if live?.order != nil { Text("Drag displays to reorder or align") }
             }
             .foregroundStyle(.secondary)
             GeometryReader { bounds in
                 let layout = MapLayout(setup: source, size: bounds.size)
+                let destination = drag.flatMap { layout.destination(for: $0.id, offset: $0.offset) }
+                let preview = drag.flatMap { layout.alignment(for: $0.id, offset: $0.offset, in: source) }
                 ForEach(layout.tiles) { tile in
                     let active = drag?.id == tile.id
-                    let destination = drag.flatMap { layout.destination(for: $0.id, offset: $0.offset) }
                     tileView(tile, layout: layout)
                         .opacity(!active && destination == tile.index ? 0.55 : 1)
-                        .scaleEffect(active && !reduceMotion ? 1.04 : 1)
+                        .scaleEffect(active && preview == nil && !reduceMotion ? 1.04 : 1)
                         .position(x: tile.frame.midX, y: tile.frame.midY)
-                        .offset(active ? drag?.offset ?? .zero : .zero)
+                        .offset(active ? preview?.offset ?? drag?.offset ?? .zero : .zero)
                         .zIndex(active ? 1 : 0)
                 }
                 .animation(reduceMotion ? nil : .snappy, value: order)
@@ -55,12 +57,15 @@ struct DisplayMap: View {
             .accessibilityLabel("\(screen.shortName) at \(screen.mode.resolution)")
         if let live, let order = live.order {
             diagram
-                .help("Drag to reorder, or right-click to move this display.")
+                .help(screen.main ? "Drag to reorder. The main display stays anchored." :
+                    "Drag to reorder or align, or right-click to move this display.")
                 .gesture(DragGesture(minimumDistance: 5, coordinateSpace: .global)
                     .updating($drag) { value, state, _ in state = (tile.id, value.translation) }
                     .onEnded { value in
                         if let index = layout.destination(for: tile.id, offset: value.translation) {
                             move(tile.id, index, live)
+                        } else if let preview = layout.alignment(for: tile.id, offset: value.translation, in: live) {
+                            align(tile.id, preview.position, live)
                         }
                     })
                 .contextMenu {
@@ -68,13 +73,36 @@ struct DisplayMap: View {
                         .disabled(tile.index == 0)
                     Button(order.vertical ? "Move Down" : "Move Right") { move(tile.id, tile.index + 1, live) }
                         .disabled(tile.index == order.ids.count - 1)
+                    if !screen.main {
+                        Divider()
+                        alignmentActions(tile.id, live: live, vertical: order.vertical)
+                    }
                 }
                 .accessibilityValue("Position \(tile.index + 1) of \(order.ids.count)")
                 .accessibilityAdjustableAction { direction in
                     move(tile.id, tile.index + (direction == .increment ? 1 : -1), live)
                 }
+                .accessibilityActions { alignmentActions(tile.id, live: live, vertical: order.vertical) }
         } else {
             diagram
+        }
+    }
+
+    @ViewBuilder
+    private func alignmentActions(_ id: Display.ID, live: Setup, vertical: Bool) -> some View {
+        if let axis = live.alignment(for: id) {
+            Button(vertical ? "Move Left" : "Move Up") {
+                align(id, max(axis.limits.lowerBound, axis.position - 25), live)
+            }.disabled(axis.position == axis.limits.lowerBound)
+            Button(vertical ? "Move Right" : "Move Down") {
+                align(id, min(axis.limits.upperBound, axis.position + 25), live)
+            }.disabled(axis.position == axis.limits.upperBound)
+            Button(vertical ? "Align Left" : "Align Top") { align(id, axis.start, live) }
+                .disabled(!axis.limits.contains(axis.start))
+            Button(vertical ? "Center Horizontally" : "Center Vertically") { align(id, axis.center, live) }
+                .disabled(!axis.limits.contains(axis.center))
+            Button(vertical ? "Align Right" : "Align Bottom") { align(id, axis.end, live) }
+                .disabled(!axis.limits.contains(axis.end))
         }
     }
 
@@ -107,6 +135,7 @@ private struct MapLayout {
 
     let tiles: [Tile]
     let vertical: Bool
+    let scale: CGFloat
 
     init(setup: Setup, size: CGSize) {
         let order = setup.order
@@ -127,6 +156,7 @@ private struct MapLayout {
         let dy = stacked ? gap : 0
         let scale = max(0, min((size.width * 0.9 - gaps * dx) / max(1, bounds.width),
                                (size.height - 22 - gaps * dy) / max(1, bounds.height)))
+        self.scale = scale
         let left = (size.width - bounds.width * scale - gaps * dx) / 2
         let top = (size.height - 22 - bounds.height * scale - gaps * dy) / 2
         tiles = displays.enumerated().map { index, display in
@@ -136,6 +166,16 @@ private struct MapLayout {
                               width: frame.width * scale, height: frame.height * scale)
             return Tile(display: display, index: index, frame: rect)
         }
+    }
+
+    func alignment(for id: Display.ID, offset: CGSize, in setup: Setup) -> (position: Int, offset: CGSize)? {
+        let across = vertical ? offset.width : offset.height
+        let along = vertical ? offset.height : offset.width
+        guard abs(across) > abs(along), destination(for: id, offset: offset) == nil,
+              let axis = setup.alignment(for: id) else { return nil }
+        let position = axis.dragged(by: across, scale: scale)
+        let delta = CGFloat(position - axis.position) * scale
+        return (position, CGSize(width: vertical ? delta : 0, height: vertical ? 0 : delta))
     }
 
     func destination(for id: Display.ID, offset: CGSize) -> Int? {

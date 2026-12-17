@@ -109,6 +109,66 @@ struct SetupTests {
         #expect(restarted.saved(desk)?.order?.ids == [laptop.id, lg.id])
     }
 
+    @Test func dragSnapsToEdgesAndCenterThenSavesAndUndoesTheLivePosition() throws {
+        let primary = positioned(laptop, 0, 0)
+        let right = positioned(lg, 1512, -200)
+        screens.displays = [right, primary]
+        let model = start()
+        model.saveCurrent()
+        let live = try #require(model.live)
+        let axis = try #require(live.alignment(for: lg.id))
+        #expect(axis.dragged(by: 19, scale: 0.1) == 0)
+        #expect(axis.dragged(by: -6, scale: 0.1) == -229)
+        #expect(axis.dragged(by: -28, scale: 0.1) == -458)
+        let target = axis.dragged(by: -15, scale: 0.1)
+        #expect(target == -350)
+        model.align(lg.id, at: target, in: live)
+        #expect(screens.displays == [positioned(lg, 1512, -350), primary])
+        #expect(model.saved(desk)?.displays == screens.displays)
+        #expect(model.notice?.text == "Display position changed and saved")
+        #expect(model.notice?.action == .undo)
+        model.undoLastChange()
+        #expect(screens.displays == live.displays)
+        #expect(model.saved(desk) == live)
+        #expect(screens.changes.count == 2)
+    }
+
+    @Test func alignmentInAStackStopsAtBothNeighboursAndKeepsTheMainFixed() throws {
+        let primary = positioned(laptop, 0, 0)
+        screens.displays = [positioned(lg, 0, 982), primary, positioned(dell, 1000, 2422)]
+        let model = start()
+        let live = try #require(model.live)
+        let axis = try #require(live.alignment(for: lg.id))
+        #expect(axis.dragged(by: -500, scale: 0.1) == -1559)
+        #expect(axis.dragged(by: 500, scale: 0.1) == 1511)
+        model.align(lg.id, at: -1560, in: live)
+        model.align(laptop.id, at: 100, in: live)
+        #expect(screens.changes.isEmpty)
+        model.align(lg.id, at: -1559, in: live)
+        #expect(screens.displays == [positioned(lg, -1559, 982), primary, positioned(dell, 1000, 2422)])
+        #expect(model.saved(live.id)?.order == live.order)
+        model.align(lg.id, at: 300, in: live)
+        #expect(screens.changes.count == 1)
+        screens.displays = live.displays
+        model.refresh(wake: true)
+        #expect(screens.displays[0].origin == DisplayOrigin(x: -1559, y: 982))
+    }
+
+    @Test func alignmentRejectsMixedUnpositionedAndStaleDisplays() throws {
+        let primary = positioned(laptop, 0, 0)
+        let right = positioned(lg, 1512, 0)
+        let mixed = Setup(displays: [primary, right, positioned(dell, 0, -1440)])
+        #expect(mixed.alignment(for: lg.id) == nil)
+        #expect(Setup(displays: [primary, lg]).alignment(for: lg.id) == nil)
+        screens.displays = [right, primary]
+        let model = start()
+        let live = try #require(model.live)
+        screens.displays[0].origin = DisplayOrigin(x: 1512, y: 20)
+        model.align(lg.id, at: -100, in: live)
+        #expect(screens.changes.isEmpty)
+        #expect(model.saved(desk) == nil)
+    }
+
     @Test func orderDriftRestoresOnReconnectButNotWhileEditingInSystemSettings() throws {
         let primary = positioned(laptop, 0, 0)
         screens.displays = [positioned(lg, 1512, 20), primary]

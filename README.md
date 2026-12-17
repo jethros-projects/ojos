@@ -74,9 +74,12 @@ With the window closed, brief notices offer **Save** for a new setup or
 
 ### Change a setup
 
-- In **Right now**, drag a display past another and release to move it on
-  your Mac and save the order and alignment. Or right-click a display and choose a move.
-  Ojos keeps the main display and the alignment across the row or column.
+- In **Right now**, drag a display past another to reorder them. To adjust
+  its alignment, drag a non-main display up or down in a row, or sideways
+  in a stack. Release to apply and save. Ojos snaps near the edges and center
+  of the adjacent display toward the main screen and keeps the screens touching.
+  Right-click or use VoiceOver actions to align or nudge by 25 points.
+  The main display stays fixed.
   A one-point difference in alignment counts as a match.
   Mirrored displays and mixed layouts can’t be reordered here.
 - Older setups keep managing resolutions only until you move a display or
