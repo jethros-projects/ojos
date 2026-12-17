@@ -90,9 +90,18 @@ extension Setup {
         }
     }
 
-    package func orderDiffers(from live: Setup) -> Bool {
-        guard let order, let current = live.order else { return false }
-        return order != current
+    package func arrangementDifference(from live: Setup) -> String? {
+        guard let order, let current = live.order else { return nil }
+        guard order == current else { return "The displays are in a different order." }
+        guard let main = live.displays.first(where: \.main), let anchor = self[main.id]?.origin else { return nil }
+        func offset(_ point: DisplayOrigin) -> Int { Int(order.vertical ? point.x : point.y) }
+        for screen in live.displays {
+            guard let saved = self[screen.id]?.origin, let actual = screen.origin else { continue }
+            if abs(offset(saved) - offset(anchor) - offset(actual)) > 1 {
+                return order.vertical ? "The horizontal alignment has changed." : "The vertical alignment has changed."
+            }
+        }
+        return nil
     }
 
     func sameGeometry(as other: Setup) -> Bool {
@@ -110,8 +119,10 @@ extension Setup {
                 if let change = modes.first(where: { $0.id == id }) { target.displays[i].mode = change.mode }
                 if let alignment { target.displays[i].origin = alignment[id]?.origin }
             }
-            if modes.isEmpty { return try target.arranged(order).displays }
-            if let arranged = try? target.arranged(order) { return arranged.displays }
+            if let arranged = try? target.arranged(order, fittingSavedModes: alignment != nil) {
+                return arranged.displays
+            }
+            if modes.isEmpty { throw OjosError("This display arrangement can’t be moved.") }
         }
         return modes.map { screen in
             var target = screen
